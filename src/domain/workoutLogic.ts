@@ -477,6 +477,75 @@ export function formatDateTime(isoDate: string, language: string): string {
   }).format(parsed);
 }
 
+export const ACTIVE_WORKOUT_DRAFT_STORAGE_KEY = 'winpronex_active_workout_draft_v1';
+
+export function computeElapsedSeconds(startedAtMs: number | null, nowMs: number): number {
+  if (startedAtMs === null || !Number.isFinite(startedAtMs) || !Number.isFinite(nowMs)) {
+    return 0;
+  }
+  return Math.max(0, Math.floor((nowMs - startedAtMs) / 1000));
+}
+
+export function serializeActiveWorkoutDraft(workout: ActiveWorkoutState): string {
+  return JSON.stringify(workout);
+}
+
+export function deserializeActiveWorkoutDraft(raw: string | null): ActiveWorkoutState | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<ActiveWorkoutState>;
+    if (
+      !parsed ||
+      typeof parsed !== 'object' ||
+      typeof parsed.routineDayId !== 'string' ||
+      typeof parsed.routineDayName !== 'string' ||
+      typeof parsed.startedAt !== 'string' ||
+      !Array.isArray(parsed.exercises)
+    ) {
+      return null;
+    }
+
+    const parsedStartMs =
+      typeof parsed.startedAtMs === 'number' && Number.isFinite(parsed.startedAtMs)
+        ? parsed.startedAtMs
+        : Date.parse(parsed.startedAt);
+    if (!Number.isFinite(parsedStartMs)) {
+      return null;
+    }
+
+    const restStartedAtMs =
+      typeof parsed.restStartedAtMs === 'number' && Number.isFinite(parsed.restStartedAtMs)
+        ? parsed.restStartedAtMs
+        : null;
+
+    for (const ex of parsed.exercises) {
+      if (
+        !ex ||
+        typeof ex !== 'object' ||
+        typeof ex.routine_exercise_id !== 'string' ||
+        !ex.exercise ||
+        typeof ex.exercise.id !== 'string' ||
+        !Array.isArray(ex.sets)
+      ) {
+        return null;
+      }
+    }
+
+    return {
+      routineDayId: parsed.routineDayId,
+      routineDayName: parsed.routineDayName,
+      startedAt: parsed.startedAt,
+      startedAtMs: parsedStartMs,
+      restStartedAtMs,
+      bodyWeightSnapshot: resolveBodyWeightSnapshot(parsed.bodyWeightSnapshot),
+      previousDaySession: parsed.previousDaySession ?? null,
+      exercises: parsed.exercises,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const MIN_TARGET_SETS = 1;
 export const MAX_TARGET_SETS = 20;
 

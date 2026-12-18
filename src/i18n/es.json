@@ -170,7 +170,8 @@
     "summaryBest1RM": "1RM máx.: {{value}} kg",
     "summaryBestDuration": "Mejor tiempo: {{seconds}} s",
     "summaryNoCompletedSets": "Sin series completadas",
-    "summaryClose": "Continuar"
+    "summaryClose": "Continuar",
+    "recoveredBanner": "Entrenamiento recuperado tras recarga"
   },
   "records": {
     "title": "Registros y Récords",
@@ -201,7 +202,29 @@
     "setWeightRepsDetail": "Serie {{set}}: {{weight}} kg × {{reps}}",
     "setBodyweightWeightedDetail": "Serie {{set}}: +{{weight}} kg × {{reps}}",
     "setBodyweightOnlyDetail": "Serie {{set}}: {{reps}} reps",
-    "setDurationDetail": "Serie {{set}}: {{seconds}} s"
+    "setDurationDetail": "Serie {{set}}: {{seconds}} s",
+    "editSetAria": "Editar serie",
+    "editWeightAria": "Editar peso (kg)",
+    "editRepsAria": "Editar repeticiones",
+    "editDurationAria": "Editar duración (seg)",
+    "saveSetEdit": "Guardar cambio de serie",
+    "deleteSession": "Eliminar sesión",
+    "confirmDeleteSession": "¿Eliminar esta sesión y todas sus series del historial?"
+  },
+  "backup": {
+    "sectionTitle": "Respaldo local (JSON)",
+    "sectionSubtitle": "Exportá o importá una copia completa de tus rutinas, sesiones y medidas en formato JSON.",
+    "exportButton": "Exportar respaldo",
+    "importButton": "Importar respaldo",
+    "importInputAria": "Seleccionar archivo JSON de respaldo",
+    "exportSuccess": "Respaldo JSON descargado correctamente.",
+    "importSuccess_one": "Respaldo importado: {{count}} registro restaurado.",
+    "importSuccess_other": "Respaldo importado: {{count}} registros restaurados.",
+    "errorInvalidJson": "El archivo seleccionado no es un JSON válido. Tus datos locales no se modificaron.",
+    "errorInvalidStructure": "El archivo no tiene la estructura esperada de Winpronex. Tus datos locales no se modificaron.",
+    "errorUnsupportedVersion": "Versión de respaldo no compatible. Tus datos locales no se modificaron.",
+    "errorInvalidRecords": "El archivo contiene registros incompletos o inválidos. Tus datos locales no se modificaron.",
+    "errorGeneric": "No se pudo completar la operación de respaldo."
   },
   "profile": {
     "title": "Mi Perfil",

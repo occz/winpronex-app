@@ -1,9 +1,11 @@
 import { Capacitor } from '@capacitor/core';
+import { FirebaseAuthentication } from '@capacitor-firebase/authentication';
 import { getApps, initializeApp, type FirebaseApp } from 'firebase/app';
 import {
   GoogleAuthProvider,
   getAuth,
   onAuthStateChanged as firebaseOnAuthStateChanged,
+  signInWithCredential,
   signInWithPopup,
   signOut as firebaseSignOut,
   type Auth,
@@ -33,7 +35,7 @@ import {
 
 const FIRESTORE_BATCH_LIMIT = 400;
 
-interface FirebaseEnvConfig {
+export interface FirebaseEnvConfig {
   apiKey: string;
   authDomain: string;
   projectId: string;
@@ -42,13 +44,21 @@ interface FirebaseEnvConfig {
   appId: string;
 }
 
-function readFirebaseEnvConfig(): FirebaseEnvConfig | null {
-  const apiKey = (import.meta.env.VITE_FIREBASE_API_KEY ?? '').trim();
-  const authDomain = (import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? '').trim();
-  const projectId = (import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '').trim();
-  const storageBucket = (import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? '').trim();
-  const messagingSenderId = (import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? '').trim();
-  const appId = (import.meta.env.VITE_FIREBASE_APP_ID ?? '').trim();
+function readFirebaseEnvConfig(override?: Partial<FirebaseEnvConfig>): FirebaseEnvConfig | null {
+  const apiKey = (override?.apiKey ?? import.meta.env.VITE_FIREBASE_API_KEY ?? '').trim();
+  const authDomain = (override?.authDomain ?? import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? '').trim();
+  const projectId = (override?.projectId ?? import.meta.env.VITE_FIREBASE_PROJECT_ID ?? '').trim();
+  const storageBucket = (
+    override?.storageBucket ??
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ??
+    ''
+  ).trim();
+  const messagingSenderId = (
+    override?.messagingSenderId ??
+    import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ??
+    ''
+  ).trim();
+  const appId = (override?.appId ?? import.meta.env.VITE_FIREBASE_APP_ID ?? '').trim();
 
   if (!apiKey || !authDomain || !projectId || !storageBucket || !messagingSenderId || !appId) {
     return null;
@@ -73,8 +83,10 @@ function mapFirebaseUser(user: User | null): SyncUser | null {
   };
 }
 
-export function createFirebaseAdapter(): CloudSyncAdapter {
-  const config = readFirebaseEnvConfig();
+export function createFirebaseAdapter(
+  envOverride?: Partial<FirebaseEnvConfig>,
+): CloudSyncAdapter {
+  const config = readFirebaseEnvConfig(envOverride);
   let app: FirebaseApp | null = null;
   let auth: Auth | null = null;
   let firestore: Firestore | null = null;
@@ -116,10 +128,26 @@ export function createFirebaseAdapter(): CloudSyncAdapter {
     async signInWithGoogle(): Promise<SyncUser> {
       const { auth: currentAuth } = ensureInitialized();
 
-      // Google OAuth blocks embedded WebViews on native Android/iOS.
-      // Native mobile auth requires a Capacitor native Google Sign-In bridge + google-services.json.
       if (Capacitor.isNativePlatform()) {
-        throw new Error(SYNC_ERROR_CODES.NATIVE_AUTH_NOT_CONFIGURED);
+        let idToken: string | undefined;
+        try {
+          const nativeResult = await FirebaseAuthentication.signInWithGoogle();
+          idToken = nativeResult.credential?.idToken;
+        } catch {
+          throw new Error(SYNC_ERROR_CODES.NATIVE_AUTH_NOT_CONFIGURED);
+        }
+
+        if (!idToken) {
+          throw new Error(SYNC_ERROR_CODES.NATIVE_AUTH_NOT_CONFIGURED);
+        }
+
+        const credential = GoogleAuthProvider.credential(idToken);
+        const userCredential = await signInWithCredential(currentAuth, credential);
+        const mapped = mapFirebaseUser(userCredential.user);
+        if (!mapped) {
+          throw new Error('Failed to resolve authenticated user');
+        }
+        return mapped;
       }
 
       const provider = new GoogleAuthProvider();
@@ -135,6 +163,9 @@ export function createFirebaseAdapter(): CloudSyncAdapter {
     async signOut(): Promise<void> {
       if (!config) return;
       const { auth: currentAuth } = ensureInitialized();
+      if (Capacitor.isNativePlatform()) {
+        await FirebaseAuthentication.signOut().catch(() => {});
+      }
       await firebaseSignOut(currentAuth);
     },
 

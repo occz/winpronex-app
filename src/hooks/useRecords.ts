@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { sessionsRepository } from '../db/repositories';
+import { sessionsRepository, type UpdateWorkoutSetInput } from '../db/repositories';
 import type { ExercisePersonalRecord, SessionHistoryEntry } from '../domain/types';
 
 export function useRecords() {
@@ -8,7 +8,6 @@ export function useRecords() {
   const [loading, setLoading] = useState(true);
 
   const reload = useCallback(async () => {
-    setLoading(true);
     try {
       const [loadedHistory, loadedRecords] = await Promise.all([
         sessionsRepository.getSessionHistoryDetails(),
@@ -25,10 +24,28 @@ export function useRecords() {
     void reload();
   }, [reload]);
 
+  const editSessionSet = useCallback(
+    async (input: UpdateWorkoutSetInput) => {
+      await sessionsRepository.updateWorkoutSet(input);
+      await reload();
+    },
+    [reload],
+  );
+
+  const deleteSession = useCallback(
+    async (sessionId: string) => {
+      await sessionsRepository.softDeleteSession(sessionId);
+      await reload();
+    },
+    [reload],
+  );
+
   return {
     loading,
     history,
     personalRecords,
     reload,
+    editSessionSet,
+    deleteSession,
   };
 }

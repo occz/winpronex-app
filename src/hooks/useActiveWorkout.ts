@@ -6,16 +6,50 @@ import type {
   RoutineDayWithExercises,
 } from '../domain/types';
 import {
+  ACTIVE_WORKOUT_DRAFT_STORAGE_KEY,
+  computeElapsedSeconds,
   computeWorkoutMetrics,
   createEmptyDraftSet,
   createInitialWorkoutState,
+  deserializeActiveWorkoutDraft,
+  serializeActiveWorkoutDraft,
   validateDraftSetForCompletion,
 } from '../domain/workoutLogic';
+import { useWakeLock } from './useWakeLock';
 
 export type DraftSetField = 'weightInput' | 'repsInput' | 'durationInput';
 
+function loadPersistedDraft(): ActiveWorkoutState | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    return deserializeActiveWorkoutDraft(
+      window.localStorage.getItem(ACTIVE_WORKOUT_DRAFT_STORAGE_KEY),
+    );
+  } catch {
+    return null;
+  }
+}
+
+function savePersistedDraft(workout: ActiveWorkoutState | null): void {
+  if (typeof window === 'undefined') return;
+  try {
+    if (workout) {
+      window.localStorage.setItem(
+        ACTIVE_WORKOUT_DRAFT_STORAGE_KEY,
+        serializeActiveWorkoutDraft(workout),
+      );
+    } else {
+      window.localStorage.removeItem(ACTIVE_WORKOUT_DRAFT_STORAGE_KEY);
+    }
+  } catch {
+    // Ignore storage quota or restricted-mode errors
+  }
+}
+
 export function useActiveWorkout() {
-  const [workout, setWorkout] = useState<ActiveWorkoutState | null>(null);
+  const [initialDraft] = useState<ActiveWorkoutState | null>(() => loadPersistedDraft());
+  const [workout, setWorkout] = useState<ActiveWorkoutState | null>(initialDraft);
+  const [recoveredDraft, setRecoveredDraft] = useState<boolean>(initialDraft !== null);
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
   const [validationError, setValidationError] = useState<{
     setKey: string;
@@ -25,13 +59,32 @@ export function useActiveWorkout() {
   const [lastCompletedSummary, setLastCompletedSummary] =
     useState<CompletedWorkoutSummary | null>(null);
 
+  // Keep screen awake during active sessions when supported
+  useWakeLock(workout !== null);
+
+  // Persist active workout draft so mobile tab suspension or page reload never loses progress
+  useEffect(() => {
+    savePersistedDraft(workout);
+  }, [workout]);
+
+  // Refresh clock every second AND immediately on tab visibility / focus return
   useEffect(() => {
     if (!workout) return;
-    setNowMs(Date.now());
-    const intervalId = window.setInterval(() => {
-      setNowMs(Date.now());
-    }, 1000);
-    return () => window.clearInterval(intervalId);
+    const syncNow = () => setNowMs(Date.now());
+    syncNow();
+    const intervalId = window.setInterval(syncNow, 1000);
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'visible') {
+        syncNow();
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    window.addEventListener('focus', syncNow);
+    return () => {
+      window.clearInterval(intervalId);
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      window.removeEventListener('focus', syncNow);
+    };
   }, [workout !== null]);
 
   const startWorkout = useCallback(async (day: RoutineDayWithExercises) => {
@@ -48,6 +101,7 @@ export function useActiveWorkout() {
     setNowMs(startMs);
     setValidationError(null);
     setLastCompletedSummary(null);
+    setRecoveredDraft(false);
     setWorkout(
       createInitialWorkoutState(day, previousByExercise, startMs, {
         bodyWeightSnapshot,
@@ -184,7 +238,7 @@ export function useActiveWorkout() {
     try {
       const finishedMs = Date.now();
       const finishedIso = new Date(finishedMs).toISOString();
-      const durationSec = Math.max(0, Math.floor((finishedMs - workout.startedAtMs) / 1000));
+      const durationSec = computeElapsedSeconds(workout.startedAtMs, finishedMs);
       const metrics = computeWorkoutMetrics(workout, durationSec);
 
       const saved = await sessionsRepository.saveCompletedSession({
@@ -208,6 +262,7 @@ export function useActiveWorkout() {
       });
 
       setWorkout(null);
+      setRecoveredDraft(false);
       setValidationError(null);
       return true;
     } finally {
@@ -217,6 +272,7 @@ export function useActiveWorkout() {
 
   const discardWorkout = useCallback(() => {
     setWorkout(null);
+    setRecoveredDraft(false);
     setValidationError(null);
   }, []);
 
@@ -224,13 +280,15 @@ export function useActiveWorkout() {
     setLastCompletedSummary(null);
   }, []);
 
-  const globalElapsedSec = workout
-    ? Math.max(0, Math.floor((nowMs - workout.startedAtMs) / 1000))
-    : 0;
+  const acknowledgeRecovery = useCallback(() => {
+    setRecoveredDraft(false);
+  }, []);
+
+  const globalElapsedSec = workout ? computeElapsedSeconds(workout.startedAtMs, nowMs) : 0;
 
   const restElapsedSec =
     workout && workout.restStartedAtMs !== null
-      ? Math.max(0, Math.floor((nowMs - workout.restStartedAtMs) / 1000))
+      ? computeElapsedSeconds(workout.restStartedAtMs, nowMs)
       : null;
 
   const liveMetrics = useMemo(() => {
@@ -240,6 +298,7 @@ export function useActiveWorkout() {
 
   return {
     workout,
+    recoveredDraft,
     globalElapsedSec,
     restElapsedSec,
     liveMetrics,
@@ -254,5 +313,6 @@ export function useActiveWorkout() {
     finishWorkout,
     discardWorkout,
     dismissSummary,
+    acknowledgeRecovery,
   };
 }

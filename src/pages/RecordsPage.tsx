@@ -1,22 +1,42 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ClockIcon, SearchIcon, TrophyIcon } from '../components/Icons';
+import {
+  CheckIcon,
+  ClockIcon,
+  CloseIcon,
+  PencilIcon,
+  SearchIcon,
+  TrashIcon,
+  TrophyIcon,
+} from '../components/Icons';
 import { getExerciseDisplayName } from '../domain/exerciseDisplay';
 import type { ExerciseType, WorkoutSet } from '../domain/types';
 import {
   filterPersonalRecordsByLanguage,
   formatElapsedTime,
   formatShortDate,
+  validateDraftSetForCompletion,
 } from '../domain/workoutLogic';
 import { useRecords } from '../hooks/useRecords';
 
 type RecordsSubTab = 'history' | 'prs';
 
+interface EditingSetDraft {
+  setId: string;
+  type: ExerciseType;
+  weightInput: string;
+  repsInput: string;
+  durationInput: string;
+}
+
 export function RecordsPage() {
   const { t, i18n } = useTranslation();
-  const { loading, history, personalRecords } = useRecords();
+  const { loading, history, personalRecords, editSessionSet, deleteSession } = useRecords();
   const [subTab, setSubTab] = useState<RecordsSubTab>('history');
   const [expandedSessionId, setExpandedSessionId] = useState<string | null>(null);
+  const [confirmDeleteSessionId, setConfirmDeleteSessionId] = useState<string | null>(null);
+  const [editingSet, setEditingSet] = useState<EditingSetDraft | null>(null);
+  const [editErrorKey, setEditErrorKey] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
 
   const filteredRecords = useMemo(
@@ -49,6 +69,58 @@ export function RecordsPage() {
       weight: set.weight_kg ?? 0,
       reps: set.reps ?? 0,
     });
+  };
+
+  const handleStartEditSet = (set: WorkoutSet, type: ExerciseType) => {
+    setEditErrorKey(null);
+    setEditingSet({
+      setId: set.id,
+      type,
+      weightInput: set.weight_kg !== null ? String(set.weight_kg) : '',
+      repsInput: set.reps !== null ? String(set.reps) : '',
+      durationInput: set.duration_sec !== null ? String(set.duration_sec) : '',
+    });
+  };
+
+  const handleSaveEditSet = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!editingSet) return;
+
+    const validation = validateDraftSetForCompletion(
+      {
+        clientKey: editingSet.setId,
+        set_number: 1,
+        weightInput: editingSet.weightInput,
+        repsInput: editingSet.repsInput,
+        durationInput: editingSet.durationInput,
+        completed: true,
+        completed_at: null,
+      },
+      editingSet.type,
+    );
+
+    if (!validation.valid) {
+      setEditErrorKey(validation.errorKey);
+      return;
+    }
+
+    await editSessionSet({
+      setId: editingSet.setId,
+      weight_kg: validation.parsedWeightKg,
+      reps: validation.parsedReps,
+      duration_sec: validation.parsedDurationSec,
+    });
+
+    setEditingSet(null);
+    setEditErrorKey(null);
+  };
+
+  const handleConfirmDeleteSession = async (sessionId: string) => {
+    await deleteSession(sessionId);
+    setConfirmDeleteSessionId(null);
+    if (expandedSessionId === sessionId) {
+      setExpandedSessionId(null);
+    }
   };
 
   if (loading) {
@@ -109,6 +181,7 @@ export function RecordsPage() {
           <div className="space-y-3">
             {history.map((entry) => {
               const isExpanded = expandedSessionId === entry.session.id;
+              const isConfirmingDelete = confirmDeleteSessionId === entry.session.id;
               const sessionDate = entry.session.finished_at ?? entry.session.started_at;
 
               return (
@@ -122,11 +195,14 @@ export function RecordsPage() {
                     aria-label={
                       isExpanded ? t('records.collapseSession') : t('records.expandSession')
                     }
-                    onClick={() =>
+                    onClick={() => {
                       setExpandedSessionId((prev) =>
                         prev === entry.session.id ? null : entry.session.id,
-                      )
-                    }
+                      );
+                      setConfirmDeleteSessionId(null);
+                      setEditingSet(null);
+                      setEditErrorKey(null);
+                    }}
                     className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-800/50"
                   >
                     <div className="min-w-0">
@@ -183,20 +259,166 @@ export function RecordsPage() {
                             </div>
                           </div>
 
-                          <ul className="mt-2 space-y-1 text-xs text-slate-300">
-                            {group.sets.map((set) => (
-                              <li key={set.id} className="flex items-center justify-between">
-                                <span>{formatSetDetail(set, group.exercise.type)}</span>
-                                {set.estimated_1rm !== null && group.exercise.type !== 'duration' && (
-                                  <span className="font-mono text-[11px] text-slate-400">
-                                    {t('records.kgValue', { value: set.estimated_1rm })}
-                                  </span>
-                                )}
-                              </li>
-                            ))}
+                          <ul className="mt-2 space-y-1.5 text-xs text-slate-300">
+                            {group.sets.map((set) => {
+                              const isEditingThis = editingSet?.setId === set.id;
+                              if (isEditingThis && editingSet) {
+                                return (
+                                  <li
+                                    key={set.id}
+                                    className="rounded-lg border border-sky-500/40 bg-slate-950/80 p-2"
+                                  >
+                                    <form
+                                      onSubmit={(e) => void handleSaveEditSet(e)}
+                                      className="flex flex-wrap items-center gap-1.5"
+                                    >
+                                      {group.exercise.type === 'duration' ? (
+                                        <input
+                                          type="number"
+                                          inputMode="numeric"
+                                          min="1"
+                                          step="1"
+                                          aria-label={t('records.editDurationAria')}
+                                          value={editingSet.durationInput}
+                                          onChange={(e) => {
+                                            setEditErrorKey(null);
+                                            setEditingSet({
+                                              ...editingSet,
+                                              durationInput: e.target.value,
+                                            });
+                                          }}
+                                          className="w-24 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                                        />
+                                      ) : (
+                                        <>
+                                          <input
+                                            type="number"
+                                            inputMode="decimal"
+                                            min="0"
+                                            step="0.5"
+                                            aria-label={t('records.editWeightAria')}
+                                            value={editingSet.weightInput}
+                                            onChange={(e) => {
+                                              setEditErrorKey(null);
+                                              setEditingSet({
+                                                ...editingSet,
+                                                weightInput: e.target.value,
+                                              });
+                                            }}
+                                            placeholder={t('workout.weightPlaceholder')}
+                                            className="w-20 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                                          />
+                                          <input
+                                            type="number"
+                                            inputMode="numeric"
+                                            min="1"
+                                            step="1"
+                                            aria-label={t('records.editRepsAria')}
+                                            value={editingSet.repsInput}
+                                            onChange={(e) => {
+                                              setEditErrorKey(null);
+                                              setEditingSet({
+                                                ...editingSet,
+                                                repsInput: e.target.value,
+                                              });
+                                            }}
+                                            placeholder={t('workout.repsPlaceholder')}
+                                            className="w-20 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                                          />
+                                        </>
+                                      )}
+
+                                      <button
+                                        type="submit"
+                                        aria-label={t('records.saveSetEdit')}
+                                        className="rounded-md bg-sky-500 p-1.5 text-slate-950 hover:bg-sky-400"
+                                      >
+                                        <CheckIcon className="h-3.5 w-3.5" />
+                                      </button>
+                                      <button
+                                        type="button"
+                                        aria-label={t('routines.cancel')}
+                                        onClick={() => {
+                                          setEditingSet(null);
+                                          setEditErrorKey(null);
+                                        }}
+                                        className="rounded-md bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                                      >
+                                        <CloseIcon className="h-3.5 w-3.5" />
+                                      </button>
+                                    </form>
+                                    {editErrorKey && (
+                                      <p className="mt-1 text-[11px] text-rose-400">
+                                        {t(editErrorKey)}
+                                      </p>
+                                    )}
+                                  </li>
+                                );
+                              }
+
+                              return (
+                                <li
+                                  key={set.id}
+                                  className="flex items-center justify-between gap-2"
+                                >
+                                  <span>{formatSetDetail(set, group.exercise.type)}</span>
+                                  <div className="flex items-center gap-2">
+                                    {set.estimated_1rm !== null &&
+                                      group.exercise.type !== 'duration' && (
+                                        <span className="font-mono text-[11px] text-slate-400">
+                                          {t('records.kgValue', { value: set.estimated_1rm })}
+                                        </span>
+                                      )}
+                                    <button
+                                      type="button"
+                                      onClick={() => handleStartEditSet(set, group.exercise.type)}
+                                      aria-label={`${t('records.editSetAria')} ${set.set_number}`}
+                                      className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-sky-400"
+                                    >
+                                      <PencilIcon className="h-3.5 w-3.5" />
+                                    </button>
+                                  </div>
+                                </li>
+                              );
+                            })}
                           </ul>
                         </div>
                       ))}
+
+                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800/80 pt-2.5">
+                        {isConfirmingDelete ? (
+                          <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2">
+                            <p className="text-xs text-rose-200">
+                              {t('records.confirmDeleteSession')}
+                            </p>
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteSessionId(null)}
+                                className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                              >
+                                {t('routines.cancel')}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => void handleConfirmDeleteSession(entry.session.id)}
+                                className="rounded-lg bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-400"
+                              >
+                                {t('records.deleteSession')}
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => setConfirmDeleteSessionId(entry.session.id)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-400 hover:border-rose-500/40 hover:text-rose-400"
+                          >
+                            <TrashIcon className="h-3.5 w-3.5" />
+                            <span>{t('records.deleteSession')}</span>
+                          </button>
+                        )}
+                      </div>
                     </div>
                   )}
                 </article>

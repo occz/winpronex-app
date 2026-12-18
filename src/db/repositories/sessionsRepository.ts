@@ -22,7 +22,18 @@ import type {
   WorkoutSet,
 } from '../../domain/types';
 import { db, type WinpronexDatabase } from '../database';
-import { createBaseMetadata } from './base';
+import {
+  createBaseMetadata,
+  createSoftDeleteMetadata,
+  createUpdateMetadata,
+} from './base';
+
+export interface UpdateWorkoutSetInput {
+  setId: string;
+  weight_kg: number | null;
+  reps: number | null;
+  duration_sec: number | null;
+}
 
 export interface SaveWorkoutSetInput {
   exercise_id: string;
@@ -540,5 +551,128 @@ export const sessionsRepository = {
     ]);
 
     return computeExercisePersonalRecords(exercises, sessions, sets);
+  },
+
+  async updateWorkoutSet(
+    input: UpdateWorkoutSetInput,
+    database: WinpronexDatabase = db,
+  ): Promise<{ session: WorkoutSession; set: WorkoutSet }> {
+    return database.transaction(
+      'rw',
+      [database.workout_sessions, database.workout_sets, database.exercises],
+      async () => {
+        const existingSet = await database.workout_sets.get(input.setId);
+        if (!existingSet || existingSet.deleted_at !== null) {
+          throw new Error('Workout set not found');
+        }
+
+        const session = await database.workout_sessions.get(existingSet.session_id);
+        if (!session || session.deleted_at !== null) {
+          throw new Error('Workout session not found');
+        }
+
+        const exercise = await database.exercises.get(existingSet.exercise_id);
+        if (!exercise) {
+          throw new Error('Exercise not found');
+        }
+
+        const bodyWeightSnapshot = resolveBodyWeightSnapshot(session.body_weight_snapshot);
+        const sessionSets = (
+          await database.workout_sets.where('session_id').equals(session.id).toArray()
+        ).filter((s) => s.deleted_at === null);
+
+        const restMap = buildRestMapForSets(sessionSets);
+        const restSec = restMap.get(existingSet.id) ?? DEFAULT_INITIAL_REST_SEC;
+
+        const nextWeightKg = exercise.type === 'duration' ? null : input.weight_kg;
+        const nextReps = exercise.type === 'duration' ? null : input.reps;
+        const nextDurationSec = exercise.type === 'duration' ? input.duration_sec : null;
+
+        const estimated1rm = existingSet.completed
+          ? calculateEpley1RM({
+              type: exercise.type,
+              weight_kg: nextWeightKg,
+              reps: nextReps,
+              body_weight_snapshot: bodyWeightSnapshot,
+            })
+          : null;
+
+        const calories = existingSet.completed
+          ? calculateSetCalories({
+              type: exercise.type,
+              met: exercise.met,
+              sec_per_rep: exercise.sec_per_rep,
+              body_weight_snapshot: bodyWeightSnapshot,
+              reps: nextReps,
+              duration_sec: nextDurationSec,
+              rest_sec: restSec,
+            })
+          : 0;
+
+        const updateMeta = createUpdateMetadata();
+        const updatedSet: WorkoutSet = {
+          ...existingSet,
+          weight_kg: nextWeightKg,
+          reps: nextReps,
+          duration_sec: nextDurationSec,
+          estimated_1rm: estimated1rm,
+          calories: roundToOneDecimal(Math.max(0, calories)),
+          ...updateMeta,
+        };
+
+        await database.workout_sets.put(updatedSet);
+
+        const exerciseMap = new Map((await database.exercises.toArray()).map((e) => [e.id, e]));
+        const totalCalories = roundToOneDecimal(
+          sessionSets.reduce((sum, s) => {
+            if (s.id === updatedSet.id) {
+              return sum + (updatedSet.completed ? updatedSet.calories : 0);
+            }
+            if (!s.completed) return sum;
+            return (
+              sum +
+              computeHistoricalSetCalories(
+                s,
+                exerciseMap.get(s.exercise_id),
+                bodyWeightSnapshot,
+                restMap.get(s.id) ?? DEFAULT_INITIAL_REST_SEC,
+              )
+            );
+          }, 0),
+        );
+
+        const updatedSession: WorkoutSession = {
+          ...session,
+          total_calories: totalCalories,
+          ...updateMeta,
+        };
+
+        await database.workout_sessions.put(updatedSession);
+        return { session: updatedSession, set: updatedSet };
+      },
+    );
+  },
+
+  async softDeleteSession(sessionId: string, database: WinpronexDatabase = db): Promise<void> {
+    await database.transaction(
+      'rw',
+      [database.workout_sessions, database.workout_sets],
+      async () => {
+        const session = await database.workout_sessions.get(sessionId);
+        if (!session || session.deleted_at !== null) {
+          return;
+        }
+
+        const deleteMeta = createSoftDeleteMetadata();
+        await database.workout_sessions.update(sessionId, deleteMeta);
+
+        const sets = await database.workout_sets.where('session_id').equals(sessionId).toArray();
+        for (const set of sets) {
+          if (set.deleted_at === null) {
+            await database.workout_sets.update(set.id, deleteMeta);
+          }
+        }
+      },
+    );
   },
 };

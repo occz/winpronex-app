@@ -58,25 +58,42 @@ export function App() {
 
       <main className="mx-auto max-w-2xl px-4 pt-18 pb-24">
         {activeWorkout.workout && !showActiveWorkoutView && (
-          <div className="mb-4 flex items-center justify-between gap-3 rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-2.5">
+          <div
+            data-testid="active-workout-banner"
+            className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-sky-500/40 bg-sky-500/10 px-4 py-2.5"
+          >
             <div className="min-w-0">
               <p className="text-xs font-semibold text-sky-300">
-                {t('nav.activeWorkoutBanner')}
+                {activeWorkout.recoveredDraft
+                  ? t('workout.recoveredBanner')
+                  : t('nav.activeWorkoutBanner')}
               </p>
               <p className="truncate text-sm font-medium text-slate-100">
                 {activeWorkout.workout.routineDayName}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={() => {
-                setActiveTab('routines');
-                setViewingWorkout(true);
-              }}
-              className="shrink-0 rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
-            >
-              {t('nav.returnToWorkout')}
-            </button>
+            <div className="flex shrink-0 items-center gap-2">
+              {activeWorkout.recoveredDraft && (
+                <button
+                  type="button"
+                  onClick={handleDiscardWorkout}
+                  className="rounded-lg border border-slate-700 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-slate-300 hover:bg-slate-800"
+                >
+                  {t('workout.discard')}
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  activeWorkout.acknowledgeRecovery();
+                  setActiveTab('routines');
+                  setViewingWorkout(true);
+                }}
+                className="rounded-lg bg-sky-500 px-3 py-1.5 text-xs font-semibold text-slate-950 hover:bg-sky-400"
+              >
+                {t('nav.returnToWorkout')}
+              </button>
+            </div>
           </div>
         )}
 

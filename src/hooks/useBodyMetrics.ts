@@ -72,5 +72,6 @@ export function useBodyMetrics() {
     getIndividualSeries,
     addMetric,
     softDeleteMetric,
+    reload,
   };
 }

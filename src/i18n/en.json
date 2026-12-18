@@ -170,7 +170,8 @@
     "summaryBest1RM": "Max 1RM: {{value}} kg",
     "summaryBestDuration": "Best time: {{seconds}} s",
     "summaryNoCompletedSets": "No completed sets",
-    "summaryClose": "Continue"
+    "summaryClose": "Continue",
+    "recoveredBanner": "Workout recovered after reload"
   },
   "records": {
     "title": "Records & PRs",
@@ -201,7 +202,29 @@
     "setWeightRepsDetail": "Set {{set}}: {{weight}} kg × {{reps}}",
     "setBodyweightWeightedDetail": "Set {{set}}: +{{weight}} kg × {{reps}}",
     "setBodyweightOnlyDetail": "Set {{set}}: {{reps}} reps",
-    "setDurationDetail": "Set {{set}}: {{seconds}} s"
+    "setDurationDetail": "Set {{set}}: {{seconds}} s",
+    "editSetAria": "Edit set",
+    "editWeightAria": "Edit weight (kg)",
+    "editRepsAria": "Edit reps",
+    "editDurationAria": "Edit duration (sec)",
+    "saveSetEdit": "Save set edit",
+    "deleteSession": "Delete session",
+    "confirmDeleteSession": "Delete this session and all its sets from history?"
+  },
+  "backup": {
+    "sectionTitle": "Local Backup (JSON)",
+    "sectionSubtitle": "Export or import a full copy of your routines, workouts, and measurements as JSON.",
+    "exportButton": "Export backup",
+    "importButton": "Import backup",
+    "importInputAria": "Select JSON backup file",
+    "exportSuccess": "JSON backup downloaded successfully.",
+    "importSuccess_one": "Backup imported: {{count}} record restored.",
+    "importSuccess_other": "Backup imported: {{count}} records restored.",
+    "errorInvalidJson": "The selected file is not valid JSON. Your local data was not modified.",
+    "errorInvalidStructure": "The file does not match Winpronex backup format. Your local data was not modified.",
+    "errorUnsupportedVersion": "Unsupported backup version. Your local data was not modified.",
+    "errorInvalidRecords": "The file contains incomplete or invalid records. Your local data was not modified.",
+    "errorGeneric": "Could not complete the backup operation."
   },
   "profile": {
     "title": "My Profile",

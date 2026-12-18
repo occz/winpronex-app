@@ -5,6 +5,7 @@ import { CloudSyncCard } from '../components/CloudSyncCard';
 import { GlobalBodyMonitor } from '../components/GlobalBodyMonitor';
 import { UserIcon } from '../components/Icons';
 import { IndividualBodyMonitor } from '../components/IndividualBodyMonitor';
+import { LocalBackupCard } from '../components/LocalBackupCard';
 import type { BodyMetricKey } from '../domain/bodyMetricsLogic';
 import { useBodyMetrics } from '../hooks/useBodyMetrics';
 import type { SyncService } from '../sync/syncService';
@@ -25,6 +26,7 @@ export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
     getIndividualSeries,
     addMetric,
     softDeleteMetric,
+    reload,
   } = useBodyMetrics();
   const [selectedMetricKey, setSelectedMetricKey] = useState<BodyMetricKey>('weight_kg');
 
@@ -68,6 +70,7 @@ export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
         </>
       )}
 
+      <LocalBackupCard onImported={reload} />
       <CloudSyncCard service={syncServiceOverride} />
     </div>
   );

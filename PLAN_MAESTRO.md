@@ -189,3 +189,19 @@ winpronex-app/
 │   │   ├── RecordsPage.tsx
 │   │   └── ProfilePage.tsx
 │   └── App.tsx
+```
+
+---
+
+## 7. Estado de Fases Implementadas
+
+* **Fase 1 (MVP Local-First):** Esquema completo de las 7 tablas en Dexie.js, seed idempotente de 32 ejercicios, i18n ES/EN en tiempo real, Constructor de Rutinas con drag & drop táctil/desktop (`@dnd-kit`) y Entrenamiento Activo con cronómetros y columna `Anterior`.
+* **Fase 2 (Motor de Progreso, Calorías y Récords):** Motor puro `src/domain/formulas.ts` (1RM Epley, peso efectivo, calorías ajustadas por peso corporal, proyecciones en vivo y tiempo restante estimado), resumen al cierre y pantalla completa de `Registros y Récords`.
+* **Fase 3 (Mi Perfil y Monitores Corporales):** Repositorio `bodyMetricsRepository`, lógica objetiva `bodyMetricsLogic` (solo 5 medidas, sin derivados ni juicios de valor), Monitor Global normalizado (`0 %`) y Monitores Individuales con Recharts integrados con `body_weight_snapshot`.
+* **Fase 4 (Sincronización en la Nube, PWA y Android):** Adaptador desacoplado `CloudSyncAdapter` + `firebaseAdapter` (colecciones raíz planas + `firestore.rules`), `SyncService` incremental con last-write-wins, PWA (`vite-plugin-pwa` + manifest + íconos) y proyecto nativo Android con Capacitor.
+* **Fase 5 (Hardening de Uso Real, Backup Local y CI Android):**
+  * Persistencia automática del borrador de entrenamiento activo con recuperación tras recarga, cronómetros sincronizados por timestamps reales (`visibilitychange` / `focus`) y Screen Wake Lock API opcional (`useWakeLock`).
+  * Edición inline de series históricas con recálculo automático de 1RM/calorías y borrado lógico de sesiones en `RecordsPage`.
+  * Respaldo local JSON (Exportar / Importar con validación previa estricta y marcado `sync_status: 'pending'`) en `ProfilePage`.
+  * Bridge nativo de Google Sign-In para Android (`@capacitor-firebase/authentication` v9 con `skipNativeAuth: true` e intercambio de `idToken` en `firebaseAdapter.ts`).
+  * Pipeline CI en GitHub Actions (`.github/workflows/ci-and-android.yml`) con verificación web (`tsc`, Vitest, build PWA) y compilación automática de `app-debug.apk` (JDK 21 / Gradle 9.8 / AGP 9.4) publicado como artifact descargable.
