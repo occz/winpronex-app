@@ -124,30 +124,30 @@ export function RecordsPage() {
   };
 
   if (loading) {
-    return <div className="py-12 text-center text-sm text-slate-400">{t('app.loading')}</div>;
+    return <div className="py-12 text-center text-sm text-muted">{t('app.loading')}</div>;
   }
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-50">{t('records.title')}</h1>
-        <p className="mt-1 text-sm text-slate-400">{t('records.subtitle')}</p>
+        <h1 className="text-xl font-bold tracking-tight text-primary">{t('records.title')}</h1>
+        <p className="mt-1 text-sm text-secondary">{t('records.subtitle')}</p>
       </div>
 
       <div
         role="tablist"
         aria-label={t('records.title')}
-        className="grid grid-cols-2 gap-1.5 rounded-xl border border-slate-800 bg-slate-900 p-1"
+        className="grid grid-cols-2 gap-1.5 rounded-2xl border border-subtle bg-surface p-1"
       >
         <button
           type="button"
           role="tab"
           aria-selected={subTab === 'history'}
           onClick={() => setSubTab('history')}
-          className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
+          className={`min-h-[2.375rem] rounded-xl py-2 text-xs font-semibold transition-colors ${
             subTab === 'history'
-              ? 'bg-sky-500 text-slate-950 shadow-sm'
-              : 'text-slate-300 hover:text-slate-100'
+              ? 'bg-accent text-accent-contrast shadow-xs'
+              : 'text-secondary hover:text-primary'
           }`}
         >
           {t('records.tabHistory')}
@@ -157,10 +157,10 @@ export function RecordsPage() {
           role="tab"
           aria-selected={subTab === 'prs'}
           onClick={() => setSubTab('prs')}
-          className={`rounded-lg py-2 text-xs font-semibold transition-colors ${
+          className={`min-h-[2.375rem] rounded-xl py-2 text-xs font-semibold transition-colors ${
             subTab === 'prs'
-              ? 'bg-sky-500 text-slate-950 shadow-sm'
-              : 'text-slate-300 hover:text-slate-100'
+              ? 'bg-accent text-accent-contrast shadow-xs'
+              : 'text-secondary hover:text-primary'
           }`}
         >
           {t('records.tabPRs')}
@@ -169,11 +169,11 @@ export function RecordsPage() {
 
       {subTab === 'history' ? (
         history.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 px-6 py-10 text-center">
-            <h2 className="text-base font-semibold text-slate-200">
+          <div className="rounded-2xl border border-dashed border-subtle bg-surface px-6 py-10 text-center">
+            <h2 className="text-base font-semibold text-primary">
               {t('records.emptyHistoryTitle')}
             </h2>
-            <p className="mt-1.5 text-sm text-slate-400">
+            <p className="mt-1.5 text-sm text-secondary">
               {t('records.emptyHistoryDescription')}
             </p>
           </div>
@@ -187,7 +187,7 @@ export function RecordsPage() {
               return (
                 <article
                   key={entry.session.id}
-                  className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-900/90"
+                  className="overflow-hidden rounded-2xl border border-subtle bg-surface shadow-xs"
                 >
                   <button
                     type="button"
@@ -203,70 +203,70 @@ export function RecordsPage() {
                       setEditingSet(null);
                       setEditErrorKey(null);
                     }}
-                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-slate-800/50"
+                    className="flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left transition-colors hover:bg-elevated/60"
                   >
                     <div className="min-w-0">
-                      <h2 className="truncate text-sm font-semibold text-slate-100">
+                      <h2 className="truncate text-sm font-bold text-primary">
                         {entry.routineDayName ?? t('records.unknownDay')}
                       </h2>
-                      <p className="mt-0.5 text-xs text-slate-400">
+                      <p className="mt-0.5 text-xs tabular-nums text-muted">
                         {formatShortDate(sessionDate, i18n.language)} ·{' '}
                         {t('records.setsCompleted', { count: entry.completedSetsCount })}
                       </p>
                     </div>
 
-                    <div className="shrink-0 text-right">
-                      <p className="flex items-center justify-end gap-1 font-mono text-xs font-semibold text-slate-200">
-                        <ClockIcon className="h-3.5 w-3.5 text-sky-400" />
+                    <div className="shrink-0 text-right tabular-nums">
+                      <p className="flex items-center justify-end gap-1 font-mono text-xs font-semibold text-primary">
+                        <ClockIcon className="h-3.5 w-3.5 text-accent" />
                         <span>{formatElapsedTime(entry.session.duration_sec)}</span>
                       </p>
-                      <p className="mt-0.5 text-xs font-semibold text-emerald-400">
+                      <p className="mt-0.5 text-xs font-semibold text-success">
                         {t('records.kcalValue', { kcal: entry.session.total_calories })}
                       </p>
                     </div>
                   </button>
 
                   {isExpanded && (
-                    <div className="space-y-3 border-t border-slate-800 bg-slate-950/50 px-4 py-3.5">
+                    <div className="space-y-3 border-t border-subtle bg-input/70 px-4 py-3.5">
                       {entry.exercises.map((group) => (
                         <div
                           key={group.exercise.id}
-                          className="rounded-xl border border-slate-800/80 bg-slate-900/70 p-3"
+                          className="rounded-xl border border-subtle bg-surface p-3"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <h3 className="text-sm font-semibold text-sky-400">
+                            <h3 className="text-sm font-bold text-accent">
                               {getExerciseDisplayName(group.exercise, t)}
                             </h3>
-                            <div className="flex items-center gap-2 text-xs">
+                            <div className="flex items-center gap-2 text-xs tabular-nums">
                               {group.exercise.type === 'duration' ? (
                                 group.bestDurationSec !== null && (
-                                  <span className="rounded-md bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-300">
+                                  <span className="rounded-lg bg-accent-soft px-2 py-0.5 font-semibold text-accent">
                                     {t('records.bestDuration')}:{' '}
                                     {t('records.secValue', { seconds: group.bestDurationSec })}
                                   </span>
                                 )
                               ) : (
                                 group.best1RM !== null && (
-                                  <span className="rounded-md bg-sky-500/15 px-2 py-0.5 font-semibold text-sky-300">
+                                  <span className="rounded-lg bg-accent-soft px-2 py-0.5 font-semibold text-accent">
                                     {t('records.max1RM')}:{' '}
                                     {t('records.kgValue', { value: group.best1RM })}
                                   </span>
                                 )
                               )}
-                              <span className="text-slate-400">
+                              <span className="text-muted">
                                 {t('records.kcalValue', { kcal: group.totalCalories })}
                               </span>
                             </div>
                           </div>
 
-                          <ul className="mt-2 space-y-1.5 text-xs text-slate-300">
+                          <ul className="mt-2 space-y-1.5 text-xs tabular-nums text-secondary">
                             {group.sets.map((set) => {
                               const isEditingThis = editingSet?.setId === set.id;
                               if (isEditingThis && editingSet) {
                                 return (
                                   <li
                                     key={set.id}
-                                    className="rounded-lg border border-sky-500/40 bg-slate-950/80 p-2"
+                                    className="rounded-xl border border-accent-border bg-input p-2"
                                   >
                                     <form
                                       onSubmit={(e) => void handleSaveEditSet(e)}
@@ -287,7 +287,7 @@ export function RecordsPage() {
                                               durationInput: e.target.value,
                                             });
                                           }}
-                                          className="w-24 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                                          className="w-24 rounded-lg border border-subtle bg-surface px-2 py-1.5 text-center text-xs font-semibold tabular-nums text-primary focus:border-accent focus:outline-none"
                                         />
                                       ) : (
                                         <>
@@ -306,7 +306,7 @@ export function RecordsPage() {
                                               });
                                             }}
                                             placeholder={t('workout.weightPlaceholder')}
-                                            className="w-20 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                                            className="w-20 rounded-lg border border-subtle bg-surface px-2 py-1.5 text-center text-xs font-semibold tabular-nums text-primary focus:border-accent focus:outline-none"
                                           />
                                           <input
                                             type="number"
@@ -323,7 +323,7 @@ export function RecordsPage() {
                                               });
                                             }}
                                             placeholder={t('workout.repsPlaceholder')}
-                                            className="w-20 rounded-md border border-slate-700 bg-slate-900 px-2 py-1 text-center text-xs text-slate-100 focus:border-sky-500 focus:outline-none"
+                                            className="w-20 rounded-lg border border-subtle bg-surface px-2 py-1.5 text-center text-xs font-semibold tabular-nums text-primary focus:border-accent focus:outline-none"
                                           />
                                         </>
                                       )}
@@ -331,7 +331,7 @@ export function RecordsPage() {
                                       <button
                                         type="submit"
                                         aria-label={t('records.saveSetEdit')}
-                                        className="rounded-md bg-sky-500 p-1.5 text-slate-950 hover:bg-sky-400"
+                                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-accent text-accent-contrast hover:bg-accent-hover"
                                       >
                                         <CheckIcon className="h-3.5 w-3.5" />
                                       </button>
@@ -342,13 +342,13 @@ export function RecordsPage() {
                                           setEditingSet(null);
                                           setEditErrorKey(null);
                                         }}
-                                        className="rounded-md bg-slate-800 p-1.5 text-slate-300 hover:bg-slate-700"
+                                        className="flex h-8 w-8 items-center justify-center rounded-lg bg-elevated text-secondary hover:text-primary"
                                       >
                                         <CloseIcon className="h-3.5 w-3.5" />
                                       </button>
                                     </form>
                                     {editErrorKey && (
-                                      <p className="mt-1 text-[11px] text-rose-400">
+                                      <p className="mt-1 text-[11px] font-medium text-danger">
                                         {t(editErrorKey)}
                                       </p>
                                     )}
@@ -365,7 +365,7 @@ export function RecordsPage() {
                                   <div className="flex items-center gap-2">
                                     {set.estimated_1rm !== null &&
                                       group.exercise.type !== 'duration' && (
-                                        <span className="font-mono text-[11px] text-slate-400">
+                                        <span className="font-mono text-[11px] text-muted">
                                           {t('records.kgValue', { value: set.estimated_1rm })}
                                         </span>
                                       )}
@@ -373,7 +373,7 @@ export function RecordsPage() {
                                       type="button"
                                       onClick={() => handleStartEditSet(set, group.exercise.type)}
                                       aria-label={`${t('records.editSetAria')} ${set.set_number}`}
-                                      className="rounded p-1 text-slate-400 hover:bg-slate-800 hover:text-sky-400"
+                                      className="flex h-7 w-7 items-center justify-center rounded-lg text-muted hover:bg-elevated hover:text-accent"
                                     >
                                       <PencilIcon className="h-3.5 w-3.5" />
                                     </button>
@@ -385,24 +385,24 @@ export function RecordsPage() {
                         </div>
                       ))}
 
-                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-800/80 pt-2.5">
+                      <div className="flex flex-wrap items-center justify-end gap-2 border-t border-subtle/80 pt-2.5">
                         {isConfirmingDelete ? (
-                          <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2">
-                            <p className="text-xs text-rose-200">
+                          <div className="flex w-full flex-wrap items-center justify-between gap-2 rounded-xl border border-danger-border bg-danger-soft px-3 py-2.5">
+                            <p className="text-xs font-medium text-danger">
                               {t('records.confirmDeleteSession')}
                             </p>
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => setConfirmDeleteSessionId(null)}
-                                className="rounded-lg bg-slate-800 px-2.5 py-1 text-xs font-medium text-slate-200 hover:bg-slate-700"
+                                className="rounded-lg bg-surface px-3 py-1.5 text-xs font-semibold text-secondary hover:text-primary"
                               >
                                 {t('routines.cancel')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => void handleConfirmDeleteSession(entry.session.id)}
-                                className="rounded-lg bg-rose-500 px-2.5 py-1 text-xs font-semibold text-white hover:bg-rose-400"
+                                className="rounded-lg bg-danger px-3 py-1.5 text-xs font-semibold text-danger-contrast"
                               >
                                 {t('records.deleteSession')}
                               </button>
@@ -412,7 +412,7 @@ export function RecordsPage() {
                           <button
                             type="button"
                             onClick={() => setConfirmDeleteSessionId(entry.session.id)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-400 hover:border-rose-500/40 hover:text-rose-400"
+                            className="inline-flex items-center gap-1.5 rounded-xl border border-subtle bg-surface px-3 py-1.5 text-xs font-semibold text-muted hover:border-danger-border hover:text-danger"
                           >
                             <TrashIcon className="h-3.5 w-3.5" />
                             <span>{t('records.deleteSession')}</span>
@@ -427,28 +427,28 @@ export function RecordsPage() {
           </div>
         )
       ) : personalRecords.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 px-6 py-10 text-center">
-          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-400">
+        <div className="rounded-2xl border border-dashed border-subtle bg-surface px-6 py-10 text-center">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent">
             <TrophyIcon className="h-5 w-5" />
           </div>
-          <h2 className="text-base font-semibold text-slate-200">{t('records.emptyPRsTitle')}</h2>
-          <p className="mt-1.5 text-sm text-slate-400">{t('records.emptyPRsDescription')}</p>
+          <h2 className="text-base font-semibold text-primary">{t('records.emptyPRsTitle')}</h2>
+          <p className="mt-1.5 text-sm text-secondary">{t('records.emptyPRsDescription')}</p>
         </div>
       ) : (
         <div className="space-y-3">
           <div className="relative">
-            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
             <input
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder={t('records.searchPlaceholder')}
-              className="w-full rounded-xl border border-slate-800 bg-slate-900 py-2.5 pl-9 pr-3 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+              className="w-full rounded-xl border border-subtle bg-input py-2.5 pl-9 pr-3 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
             />
           </div>
 
           {filteredRecords.length === 0 ? (
-            <p className="py-8 text-center text-sm text-slate-400">
+            <p className="py-8 text-center text-sm text-muted">
               {t('records.noSearchResults')}
             </p>
           ) : (
@@ -456,14 +456,14 @@ export function RecordsPage() {
               {filteredRecords.map((record) => (
                 <article
                   key={record.exercise.id}
-                  className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4"
+                  className="rounded-2xl border border-subtle bg-surface p-4 shadow-xs"
                 >
                   <div className="mb-3 flex items-center justify-between gap-2">
                     <div className="min-w-0">
-                      <h2 className="truncate text-sm font-semibold text-sky-400">
+                      <h2 className="truncate text-sm font-bold text-accent">
                         {getExerciseDisplayName(record.exercise, t)}
                       </h2>
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-muted">
                         {t(`muscleGroups.${record.exercise.muscle_group}`)} ·{' '}
                         {t(`exerciseTypes.${record.exercise.type}`)}
                       </p>
@@ -471,66 +471,66 @@ export function RecordsPage() {
                   </div>
 
                   {record.exercise.type === 'duration' ? (
-                    <div className="rounded-xl border border-slate-800 bg-slate-950/60 px-3.5 py-2.5">
-                      <p className="text-[11px] font-medium text-slate-400">
+                    <div className="rounded-xl border border-subtle bg-input px-3.5 py-2.5 tabular-nums">
+                      <p className="text-[11px] font-medium text-muted">
                         {t('records.prBestDuration')}
                       </p>
-                      <p className="mt-0.5 font-mono text-base font-bold text-emerald-400">
+                      <p className="mt-0.5 font-mono text-base font-bold text-success">
                         {record.bestDurationSec
                           ? t('records.secValue', { seconds: record.bestDurationSec.value })
                           : t('workout.noPrevious')}
                       </p>
                       {record.bestDurationSec && (
-                        <p className="mt-0.5 text-[11px] text-slate-500">
+                        <p className="mt-0.5 text-[11px] text-muted">
                           {formatShortDate(record.bestDurationSec.date, i18n.language)}
                         </p>
                       )}
                     </div>
                   ) : (
-                    <div className="grid grid-cols-3 gap-2">
-                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 px-2.5 py-2">
-                        <p className="text-[11px] font-medium text-slate-400">
+                    <div className="grid grid-cols-3 gap-2 tabular-nums">
+                      <div className="rounded-xl border border-subtle bg-input px-2.5 py-2">
+                        <p className="text-[11px] font-medium text-muted">
                           {t('records.prBest1RM')}
                         </p>
-                        <p className="mt-0.5 font-mono text-sm font-bold text-emerald-400">
+                        <p className="mt-0.5 font-mono text-sm font-bold text-success">
                           {record.best1RM
                             ? t('records.kgValue', { value: record.best1RM.value })
                             : t('workout.noPrevious')}
                         </p>
                         {record.best1RM && (
-                          <p className="mt-0.5 text-[10px] text-slate-500">
+                          <p className="mt-0.5 text-[10px] text-muted">
                             {formatShortDate(record.best1RM.date, i18n.language)}
                           </p>
                         )}
                       </div>
 
-                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 px-2.5 py-2">
-                        <p className="text-[11px] font-medium text-slate-400">
+                      <div className="rounded-xl border border-subtle bg-input px-2.5 py-2">
+                        <p className="text-[11px] font-medium text-muted">
                           {t('records.prMaxWeight')}
                         </p>
-                        <p className="mt-0.5 font-mono text-sm font-bold text-slate-100">
+                        <p className="mt-0.5 font-mono text-sm font-bold text-primary">
                           {record.maxWeightKg
                             ? t('records.kgValue', { value: record.maxWeightKg.value })
                             : t('workout.noPrevious')}
                         </p>
                         {record.maxWeightKg && (
-                          <p className="mt-0.5 text-[10px] text-slate-500">
+                          <p className="mt-0.5 text-[10px] text-muted">
                             {formatShortDate(record.maxWeightKg.date, i18n.language)}
                           </p>
                         )}
                       </div>
 
-                      <div className="rounded-xl border border-slate-800 bg-slate-950/60 px-2.5 py-2">
-                        <p className="text-[11px] font-medium text-slate-400">
+                      <div className="rounded-xl border border-subtle bg-input px-2.5 py-2">
+                        <p className="text-[11px] font-medium text-muted">
                           {t('records.prBestVolume')}
                         </p>
-                        <p className="mt-0.5 font-mono text-sm font-bold text-sky-300">
+                        <p className="mt-0.5 font-mono text-sm font-bold text-accent">
                           {record.bestSetVolume
                             ? t('records.volumeValue', { value: record.bestSetVolume.value })
                             : t('workout.noPrevious')}
                         </p>
                         {record.bestSetVolume && (
-                          <p className="mt-0.5 text-[10px] text-slate-500">
+                          <p className="mt-0.5 text-[10px] text-muted">
                             {formatShortDate(record.bestSetVolume.date, i18n.language)}
                           </p>
                         )}

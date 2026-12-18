@@ -34,29 +34,32 @@ export function CloudSyncCard({ service }: CloudSyncCardProps) {
   return (
     <section
       data-testid="cloud-sync-card"
-      className="space-y-3.5 rounded-2xl border border-slate-800 bg-slate-900/90 p-4"
+      className="space-y-3.5 rounded-2xl border border-subtle bg-surface p-4 shadow-xs"
     >
       <div className="flex items-start gap-2.5">
-        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-sky-500/15 text-sky-400">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent">
           <CloudIcon className="h-5 w-5" />
         </span>
         <div className="min-w-0">
-          <h2 className="text-base font-semibold text-slate-50">{t('sync.sectionTitle')}</h2>
-          <p className="mt-0.5 text-xs text-slate-400">{t('sync.sectionSubtitle')}</p>
+          <h2 className="text-base font-bold text-primary">{t('sync.sectionTitle')}</h2>
+          <p className="mt-0.5 text-xs text-secondary">{t('sync.sectionSubtitle')}</p>
         </div>
       </div>
 
       {!configured ? (
-        <div className="rounded-xl border border-slate-800 bg-slate-950/70 px-3.5 py-3">
-          <p className="text-xs font-semibold text-slate-200">{t('sync.localOnlyTitle')}</p>
-          <p className="mt-1 text-xs text-slate-400">{t('sync.localOnlyDescription')}</p>
+        <div className="rounded-xl border border-subtle bg-input px-3.5 py-3">
+          <p className="text-xs font-semibold text-primary">{t('sync.localOnlyTitle')}</p>
+          <p className="mt-1 text-xs text-secondary">{t('sync.localOnlyDescription')}</p>
         </div>
       ) : !user ? (
         <div className="space-y-3">
-          <p className="text-xs text-slate-300">{t('sync.signedOutDescription')}</p>
+          <p className="text-xs text-secondary">{t('sync.signedOutDescription')}</p>
 
           {errorKey && (
-            <p role="alert" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200">
+            <p
+              role="alert"
+              className="rounded-xl border border-subtle bg-input px-3 py-2 text-xs font-medium text-primary"
+            >
               {t(errorKey)}
             </p>
           )}
@@ -65,7 +68,7 @@ export function CloudSyncCard({ service }: CloudSyncCardProps) {
             type="button"
             disabled={connecting}
             onClick={() => void signIn()}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-50"
+            className="inline-flex min-h-[2.75rem] w-full items-center justify-center gap-2 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-accent-contrast transition-colors hover:bg-accent-hover disabled:opacity-50"
           >
             <CloudIcon className="h-4 w-4" />
             <span>{connecting ? t('sync.connecting') : t('sync.connectGoogle')}</span>
@@ -73,29 +76,29 @@ export function CloudSyncCard({ service }: CloudSyncCardProps) {
         </div>
       ) : (
         <div className="space-y-3">
-          <div className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5">
+          <div className="rounded-xl border border-subtle bg-input p-3.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="min-w-0">
-                <p className="text-[11px] font-medium text-slate-400">{t('sync.signedInAs')}</p>
-                <p className="truncate text-sm font-semibold text-slate-100">
+                <p className="text-[11px] font-medium text-muted">{t('sync.signedInAs')}</p>
+                <p className="truncate text-sm font-bold text-primary">
                   {user.displayName ?? user.email ?? t('sync.anonymousEmail')}
                 </p>
                 {user.displayName && user.email && (
-                  <p className="truncate text-xs text-slate-400">{user.email}</p>
+                  <p className="truncate text-xs text-secondary">{user.email}</p>
                 )}
               </div>
 
               <span
                 data-testid="cloud-sync-status"
-                className="shrink-0 rounded-full border border-slate-700 bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-slate-200"
+                className="shrink-0 rounded-full border border-subtle bg-surface px-2.5 py-1 text-[11px] font-semibold tabular-nums text-primary"
               >
                 {renderStatusLabel()}
               </span>
             </div>
 
-            <div className="mt-2.5 flex items-center justify-between border-t border-slate-800/80 pt-2 text-xs text-slate-400">
+            <div className="mt-2.5 flex items-center justify-between border-t border-subtle/80 pt-2 text-xs text-muted">
               <span>{t('sync.lastSyncLabel')}</span>
-              <span className="font-mono text-slate-300">
+              <span className="font-mono tabular-nums text-secondary">
                 {lastSyncedAt
                   ? formatDateTime(lastSyncedAt, i18n.language)
                   : t('sync.neverSynced')}
@@ -104,7 +107,10 @@ export function CloudSyncCard({ service }: CloudSyncCardProps) {
           </div>
 
           {errorKey && (
-            <p role="alert" className="rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-xs text-slate-200">
+            <p
+              role="alert"
+              className="rounded-xl border border-subtle bg-input px-3 py-2 text-xs font-medium text-primary"
+            >
               {t(errorKey)}
             </p>
           )}
@@ -114,7 +120,7 @@ export function CloudSyncCard({ service }: CloudSyncCardProps) {
               type="button"
               disabled={syncing || connecting || status === 'offline'}
               onClick={() => void syncNow()}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl bg-sky-500 px-3.5 py-2.5 text-xs font-semibold text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-50"
+              className="inline-flex min-h-[2.625rem] flex-1 items-center justify-center gap-1.5 rounded-xl bg-accent px-3.5 py-2.5 text-xs font-bold text-accent-contrast transition-colors hover:bg-accent-hover disabled:opacity-50"
             >
               <RefreshIcon className={`h-4 w-4 ${syncing || connecting ? 'animate-spin' : ''}`} />
               <span>{t('sync.syncNow')}</span>
@@ -124,7 +130,7 @@ export function CloudSyncCard({ service }: CloudSyncCardProps) {
               type="button"
               disabled={syncing || connecting}
               onClick={() => void signOut()}
-              className="rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2.5 text-xs font-semibold text-slate-300 transition-colors hover:bg-slate-800 disabled:opacity-50"
+              className="min-h-[2.625rem] rounded-xl border border-subtle bg-elevated px-3.5 py-2.5 text-xs font-semibold text-secondary transition-colors hover:text-primary disabled:opacity-50"
             >
               {t('sync.signOut')}
             </button>

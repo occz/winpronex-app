@@ -13,6 +13,7 @@
     "routines": "Rutinas",
     "records": "Registros y Récords",
     "profile": "Mi Perfil",
+    "themes": "Temas",
     "activeWorkoutBanner": "Entrenamiento en curso",
     "returnToWorkout": "Volver"
   },
@@ -293,6 +294,35 @@
     "errorGeneric": "No se pudo completar la sincronización. Tus cambios locales siguen seguros y pendientes.",
     "errorOffline": "Sin conexión a internet. Tus cambios se sincronizarán cuando recuperes conexión.",
     "errorNativeAuth": "El inicio de sesión con Google en Android nativo requiere configurar el puente nativo y google-services.json."
+  },
+  "themes": {
+    "title": "Temas",
+    "subtitle": "Elegí la paleta visual de Winpronex. El cambio se aplica al instante en toda la app.",
+    "modeDark": "Oscuro",
+    "modeLight": "Claro",
+    "activeBadge": "Tema activo",
+    "items": {
+      "obsidianVolt": {
+        "name": "Obsidian Volt",
+        "description": "Grafito mate profundo con acento lima de alto contraste."
+      },
+      "midnightCobalt": {
+        "name": "Midnight Cobalt",
+        "description": "Azul noche elegante con detalles cian eléctrico."
+      },
+      "carbonEmber": {
+        "name": "Carbon Ember",
+        "description": "Carbón cálido oscuro con energía naranja deportiva."
+      },
+      "nordicFrost": {
+        "name": "Nordic Frost",
+        "description": "Modo claro minimalista con tarjetas blancas y acento índigo."
+      },
+      "sandTerracotta": {
+        "name": "Sand Terracotta",
+        "description": "Modo claro cálido en tonos arena con acento cobre."
+      }
+    }
   },
   "placeholders": {
     "recordsTitle": "Registros y Récords",

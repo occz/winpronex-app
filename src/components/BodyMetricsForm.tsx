@@ -31,7 +31,9 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
     const nextId = latestMetric?.id ?? null;
     if (nextId !== syncedLatestIdRef.current) {
       syncedLatestIdRef.current = nextId;
-      setDraft((prev) => createDraftFromMetric(latestMetric, prev.recorded_at || getTodayDateInputValue()));
+      setDraft((prev) =>
+        createDraftFromMetric(latestMetric, prev.recorded_at || getTodayDateInputValue()),
+      );
     }
   }, [latestMetric]);
 
@@ -56,14 +58,14 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-      <h2 className="text-base font-semibold text-slate-50">{t('profile.formTitle')}</h2>
+    <section className="rounded-2xl border border-subtle bg-surface p-4 shadow-xs">
+      <h2 className="text-base font-bold text-primary">{t('profile.formTitle')}</h2>
 
       <form onSubmit={(e) => void handleSubmit(e)} className="mt-3.5 space-y-3.5" noValidate>
         <div>
           <label
             htmlFor="body-metric-date"
-            className="mb-1.5 block text-xs font-semibold text-slate-300"
+            className="mb-1.5 block text-xs font-semibold text-secondary"
           >
             {t('profile.dateLabel')}
           </label>
@@ -72,7 +74,7 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
             type="date"
             value={draft.recorded_at}
             onChange={(e) => handleFieldChange('recorded_at', e.target.value)}
-            className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3.5 py-2 text-sm text-slate-100 focus:border-sky-500 focus:outline-none"
+            className="w-full rounded-xl border border-subtle bg-input px-3.5 py-2.5 text-sm font-medium tabular-nums text-primary focus:border-accent focus:outline-none"
           />
         </div>
 
@@ -83,7 +85,7 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
               <div key={def.key}>
                 <label
                   htmlFor={inputId}
-                  className="mb-1.5 block text-xs font-semibold text-slate-300"
+                  className="mb-1.5 block text-xs font-semibold text-secondary"
                 >
                   {t(def.labelKey)}
                 </label>
@@ -95,7 +97,7 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
                   step="0.1"
                   value={draft[def.key as BodyMetricKey]}
                   onChange={(e) => handleFieldChange(def.key, e.target.value)}
-                  className="w-full rounded-xl border border-slate-700 bg-slate-950 px-3 py-2 text-sm font-medium text-slate-100 placeholder:text-slate-600 focus:border-sky-500 focus:outline-none"
+                  className="w-full rounded-xl border border-subtle bg-input px-3 py-2.5 text-sm font-semibold tabular-nums text-primary placeholder:text-muted focus:border-accent focus:outline-none"
                 />
               </div>
             );
@@ -103,7 +105,7 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
         </div>
 
         {errorKey && (
-          <p role="alert" className="text-xs text-slate-200 underline decoration-slate-500">
+          <p role="alert" className="text-xs font-medium text-primary underline decoration-subtle">
             {t(errorKey)}
           </p>
         )}
@@ -111,7 +113,7 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
         {savedNotice && (
           <p
             role="status"
-            className="rounded-xl border border-sky-500/30 bg-sky-500/10 px-3 py-2 text-xs font-medium text-sky-200"
+            className="rounded-xl border border-accent-border bg-accent-soft px-3 py-2 text-xs font-semibold text-accent"
           >
             {t('profile.savedNotice')}
           </p>
@@ -120,7 +122,7 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
         <button
           type="submit"
           disabled={saving}
-          className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400 disabled:opacity-50"
+          className="inline-flex min-h-[2.75rem] w-full items-center justify-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-bold text-accent-contrast transition-colors hover:bg-accent-hover disabled:opacity-50"
         >
           <PlusIcon className="h-4 w-4" />
           <span>{t('profile.saveRecord')}</span>

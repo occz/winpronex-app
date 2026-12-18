@@ -91,17 +91,17 @@ export function RoutinesPage({
 
   if (loading) {
     return (
-      <div className="py-12 text-center text-sm text-slate-400">{t('app.loading')}</div>
+      <div className="py-12 text-center text-sm text-muted">{t('app.loading')}</div>
     );
   }
 
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-50">
+        <h1 className="text-xl font-bold tracking-tight text-primary">
           {t('routines.title')}
         </h1>
-        <p className="mt-1 text-sm text-slate-400">{t('routines.subtitle')}</p>
+        <p className="mt-1 text-sm text-secondary">{t('routines.subtitle')}</p>
       </div>
 
       <form onSubmit={(e) => void handleAddDay(e)} className="flex gap-2">
@@ -110,11 +110,11 @@ export function RoutinesPage({
           value={newDayName}
           onChange={(e) => setNewDayName(e.target.value)}
           placeholder={t('routines.newDayPlaceholder')}
-          className="min-w-0 flex-1 rounded-xl border border-slate-800 bg-slate-900 px-3.5 py-2.5 text-sm text-slate-100 placeholder:text-slate-500 focus:border-sky-500 focus:outline-none"
+          className="min-w-0 flex-1 rounded-xl border border-subtle bg-input px-3.5 py-2.5 text-sm text-primary placeholder:text-muted focus:border-accent focus:outline-none"
         />
         <button
           type="submit"
-          className="inline-flex shrink-0 items-center gap-1.5 rounded-xl bg-sky-500 px-4 py-2.5 text-sm font-semibold text-slate-950 transition-colors hover:bg-sky-400"
+          className="inline-flex min-h-[2.75rem] shrink-0 items-center gap-1.5 rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-accent-contrast transition-colors hover:bg-accent-hover"
         >
           <PlusIcon className="h-4 w-4" />
           <span>{t('routines.addDay')}</span>
@@ -122,11 +122,11 @@ export function RoutinesPage({
       </form>
 
       {days.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 px-6 py-10 text-center">
-          <h2 className="text-base font-semibold text-slate-200">
+        <div className="rounded-2xl border border-dashed border-subtle bg-surface px-6 py-10 text-center">
+          <h2 className="text-base font-semibold text-primary">
             {t('routines.emptyTitle')}
           </h2>
-          <p className="mt-1.5 text-sm text-slate-400">{t('routines.emptyDescription')}</p>
+          <p className="mt-1.5 text-sm text-secondary">{t('routines.emptyDescription')}</p>
         </div>
       ) : (
         <DndContext

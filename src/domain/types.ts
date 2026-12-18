@@ -218,4 +218,4 @@ export interface ExercisePersonalRecord {
   totalCompletedSets: number;
 }
 
-export type AppTab = 'routines' | 'records' | 'profile';
+export type AppTab = 'routines' | 'records' | 'profile' | 'themes';

@@ -31,7 +31,7 @@ export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
   const [selectedMetricKey, setSelectedMetricKey] = useState<BodyMetricKey>('weight_kg');
 
   if (loading) {
-    return <div className="py-12 text-center text-sm text-slate-400">{t('app.loading')}</div>;
+    return <div className="py-12 text-center text-sm text-muted">{t('app.loading')}</div>;
   }
 
   const { chartPoints, tableRows } = getIndividualSeries(selectedMetricKey);
@@ -39,21 +39,21 @@ export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
   return (
     <div className="space-y-5">
       <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-50">{t('profile.title')}</h1>
-        <p className="mt-1 text-sm text-slate-400">{t('profile.subtitle')}</p>
+        <h1 className="text-xl font-bold tracking-tight text-primary">{t('profile.title')}</h1>
+        <p className="mt-1 text-sm text-secondary">{t('profile.subtitle')}</p>
       </div>
 
       <BodyMetricsForm latestMetric={latestMetric} saving={saving} onSubmit={addMetric} />
 
       {metrics.length === 0 ? (
-        <section className="rounded-2xl border border-dashed border-slate-800 bg-slate-900/50 px-6 py-10 text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-sky-500/15 text-sky-400">
+        <section className="rounded-2xl border border-dashed border-subtle bg-surface px-6 py-10 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-2xl bg-accent-soft text-accent">
             <UserIcon className="h-5 w-5" />
           </div>
-          <h2 className="mt-3 text-base font-semibold text-slate-200">
+          <h2 className="mt-3 text-base font-semibold text-primary">
             {t('profile.emptyTitle')}
           </h2>
-          <p className="mx-auto mt-1.5 max-w-md text-sm text-slate-400">
+          <p className="mx-auto mt-1.5 max-w-md text-sm text-secondary">
             {t('profile.emptyDescription')}
           </p>
         </section>

@@ -205,3 +205,7 @@ winpronex-app/
   * Respaldo local JSON (Exportar / Importar con validación previa estricta y marcado `sync_status: 'pending'`) en `ProfilePage`.
   * Bridge nativo de Google Sign-In para Android (`@capacitor-firebase/authentication` v9 con `skipNativeAuth: true` e intercambio de `idToken` en `firebaseAdapter.ts`).
   * Pipeline CI en GitHub Actions (`.github/workflows/ci-and-android.yml`) con verificación web (`tsc`, Vitest, build PWA) y compilación automática de `app-debug.apk` (JDK 21 / Gradle 9.8 / AGP 9.4) publicado como artifact descargable.
+* **Fase 6 (Rediseño Visual Moderno y Pestaña de Temas):**
+  * Sistema de temas semánticos (`src/theme/themes.ts`, `src/theme/ThemeContext.tsx` y tokens CSS en `src/index.css` con `@theme inline` de Tailwind v4), persistencia en `localStorage` (`winpronex_theme`), bootstrap sin flash en `index.html` y actualización dinámica de `<meta name="theme-color">`.
+  * 5 paletas modernas (`obsidian-volt` por defecto, `midnight-cobalt`, `carbon-ember`, `nordic-frost` y `sand-terracotta`) accesibles desde la nueva pestaña **Temas / Themes** (`src/pages/ThemesPage.tsx`) en la navegación inferior de 4 pestañas.
+  * Rediseño completo con tokens semánticos, `tabular-nums` en métricas numéricas, áreas táctiles cómodas y gráficos Recharts dinámicos por tema preservando objetividad estricta en `ProfilePage`.

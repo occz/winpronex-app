@@ -39,8 +39,8 @@ export function SortableExerciseItem({
       style={style}
       className={`flex items-center justify-between gap-2 rounded-xl border px-2.5 py-2.5 transition-colors ${
         isDragging
-          ? 'z-10 border-sky-500 bg-slate-800 shadow-lg'
-          : 'border-slate-800/80 bg-slate-950/70'
+          ? 'z-10 border-accent bg-elevated shadow-lg'
+          : 'border-subtle/80 bg-input'
       }`}
     >
       <div className="flex min-w-0 items-center gap-2">
@@ -49,46 +49,46 @@ export function SortableExerciseItem({
           {...attributes}
           {...listeners}
           aria-label={t('routines.dragExerciseHandle')}
-          className="touch-none cursor-grab rounded-lg p-1.5 text-slate-500 hover:bg-slate-800 hover:text-slate-200 active:cursor-grabbing"
+          className="flex h-9 w-8 touch-none cursor-grab items-center justify-center rounded-lg text-muted hover:bg-elevated hover:text-primary active:cursor-grabbing"
         >
           <GripVerticalIcon className="h-4 w-4" />
         </button>
 
         <div className="min-w-0">
           <div className="flex items-center gap-1.5">
-            <p className="truncate text-sm font-medium text-slate-100">
+            <p className="truncate text-sm font-semibold text-primary">
               {getExerciseDisplayName(item.exercise, t)}
             </p>
             {item.exercise.is_custom && (
-              <span className="shrink-0 rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-300">
+              <span className="shrink-0 rounded-md bg-accent-soft px-1.5 py-0.5 text-[10px] font-semibold text-accent">
                 {t('routines.customBadge')}
               </span>
             )}
           </div>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-muted">
             {t(`muscleGroups.${item.exercise.muscle_group}`)} · {getShortTypeLabel(item.exercise.type)}
           </p>
         </div>
       </div>
 
       <div className="flex shrink-0 items-center gap-1.5">
-        <div className="inline-flex items-center rounded-lg border border-slate-800 bg-slate-900">
+        <div className="inline-flex items-center rounded-xl border border-subtle bg-surface">
           <button
             type="button"
             onClick={() => onChangeTargetSets(item.id, clampTargetSets(item.target_sets - 1))}
             aria-label={t('routines.decreaseSets')}
-            className="px-2 py-1 text-xs font-bold text-slate-300 hover:text-sky-400"
+            className="flex h-8 w-8 items-center justify-center text-sm font-bold text-secondary hover:text-accent"
           >
             −
           </button>
-          <span className="min-w-[3.75rem] text-center text-xs font-medium text-slate-200">
+          <span className="min-w-[3.75rem] text-center text-xs font-semibold tabular-nums text-primary">
             {item.target_sets} {t('routines.setsLabel')}
           </span>
           <button
             type="button"
             onClick={() => onChangeTargetSets(item.id, clampTargetSets(item.target_sets + 1))}
             aria-label={t('routines.increaseSets')}
-            className="px-2 py-1 text-xs font-bold text-slate-300 hover:text-sky-400"
+            className="flex h-8 w-8 items-center justify-center text-sm font-bold text-secondary hover:text-accent"
           >
             +
           </button>
@@ -98,7 +98,7 @@ export function SortableExerciseItem({
           type="button"
           onClick={() => onRemove(item.id)}
           aria-label={t('routines.removeExercise')}
-          className="rounded-lg p-1.5 text-slate-500 hover:bg-rose-500/10 hover:text-rose-400"
+          className="flex h-8 w-8 items-center justify-center rounded-lg text-muted hover:bg-danger-soft hover:text-danger"
         >
           <TrashIcon className="h-4 w-4" />
         </button>
