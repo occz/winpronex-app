@@ -314,6 +314,14 @@
         "name": "Carbon Ember",
         "description": "Warm dark carbon with athletic ember orange accents."
       },
+      "matteGithub": {
+        "name": "Matte GitHub",
+        "description": "Sober matte dark palette with crisp monochrome accents."
+      },
+      "neonPink": {
+        "name": "Neon Pink",
+        "description": "Deep matte dark canvas accented with high-contrast neon pink."
+      },
       "nordicFrost": {
         "name": "Nordic Frost",
         "description": "Minimalist light mode with crisp white cards and indigo accents."

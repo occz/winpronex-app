@@ -314,6 +314,14 @@
         "name": "Carbon Ember",
         "description": "Carbón cálido oscuro con energía naranja deportiva."
       },
+      "matteGithub": {
+        "name": "Matte GitHub",
+        "description": "Negro mate sobrio estilo editor con acento monocromático limpio."
+      },
+      "neonPink": {
+        "name": "Neon Pink",
+        "description": "Negro mate profundo con acento rosa neón de alto impacto."
+      },
       "nordicFrost": {
         "name": "Nordic Frost",
         "description": "Modo claro minimalista con tarjetas blancas y acento índigo."

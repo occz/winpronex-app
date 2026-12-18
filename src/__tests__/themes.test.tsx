@@ -24,9 +24,9 @@ describe('Phase 6 Theme system, ThemesPage, persistence, and mid-workout switchi
     cleanup();
   });
 
-  it('loads obsidian-volt by default, switches themes live, persists to localStorage, and updates meta theme-color', async () => {
+  it('loads obsidian-volt by default, switches themes live (including matte-github and neon-pink), persists to localStorage, and updates meta theme-color', async () => {
     expect(resolveStoredTheme()).toBe(DEFAULT_THEME_ID);
-    expect(THEMES).toHaveLength(5);
+    expect(THEMES).toHaveLength(7);
 
     const { unmount } = render(<App />);
 
@@ -38,6 +38,26 @@ describe('Phase 6 Theme system, ThemesPage, persistence, and mid-workout switchi
     // Open Themes tab
     fireEvent.click(screen.getByRole('button', { name: 'Temas' }));
     await screen.findByText('Obsidian Volt');
+    expect(screen.getByText('Matte GitHub')).toBeInTheDocument();
+    expect(screen.getByText('Neon Pink')).toBeInTheDocument();
+
+    // Switch to matte-github (dark matte)
+    fireEvent.click(screen.getByTestId('theme-option-matte-github'));
+    expect(document.documentElement.dataset.theme).toBe('matte-github');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('matte-github');
+    expect(
+      document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    ).toBe('#0d1117');
+
+    // Switch to neon-pink (dark matte + neon pink)
+    fireEvent.click(screen.getByTestId('theme-option-neon-pink'));
+    expect(document.documentElement.dataset.theme).toBe('neon-pink');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('neon-pink');
+    expect(
+      document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    ).toBe('#0b0a0f');
 
     // Switch to nordic-frost (light mode)
     fireEvent.click(screen.getByTestId('theme-option-nordic-frost'));
@@ -60,6 +80,15 @@ describe('Phase 6 Theme system, ThemesPage, persistence, and mid-workout switchi
     unmount();
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe('sand-terracotta');
+
+    // Remount with neon-pink stored -> restores neon-pink cleanly
+    cleanup();
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'neon-pink');
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe('neon-pink');
+    expect(
+      document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    ).toBe('#0b0a0f');
 
     // Invalid stored value falls back safely to obsidian-volt
     window.localStorage.setItem(THEME_STORAGE_KEY, 'unknown-theme');
