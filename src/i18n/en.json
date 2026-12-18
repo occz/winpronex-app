@@ -302,6 +302,14 @@
     "modeLight": "Light",
     "activeBadge": "Active theme",
     "items": {
+      "graphiteMatte": {
+        "name": "Graphite Matte",
+        "description": "Sober low-glare matte dark palette with crisp monochrome accents."
+      },
+      "neonPink": {
+        "name": "Neon Pink",
+        "description": "Deep matte dark canvas accented with high-contrast neon pink."
+      },
       "obsidianVolt": {
         "name": "Obsidian Volt",
         "description": "Deep matte graphite with high-contrast volt lime accents."
@@ -313,14 +321,6 @@
       "carbonEmber": {
         "name": "Carbon Ember",
         "description": "Warm dark carbon with athletic ember orange accents."
-      },
-      "matteGithub": {
-        "name": "Matte GitHub",
-        "description": "Sober matte dark palette with crisp monochrome accents."
-      },
-      "neonPink": {
-        "name": "Neon Pink",
-        "description": "Deep matte dark canvas accented with high-contrast neon pink."
       },
       "nordicFrost": {
         "name": "Nordic Frost",

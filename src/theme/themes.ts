@@ -1,9 +1,9 @@
 export type ThemeId =
+  | 'graphite-matte'
+  | 'neon-pink'
   | 'obsidian-volt'
   | 'midnight-cobalt'
   | 'carbon-ember'
-  | 'matte-github'
-  | 'neon-pink'
   | 'nordic-frost'
   | 'sand-terracotta';
 
@@ -41,9 +41,61 @@ export interface ThemeDefinition {
 }
 
 export const THEME_STORAGE_KEY = 'winpronex_theme';
-export const DEFAULT_THEME_ID: ThemeId = 'obsidian-volt';
+export const DEFAULT_THEME_ID: ThemeId = 'graphite-matte';
 
 export const THEMES: readonly ThemeDefinition[] = [
+  {
+    id: 'graphite-matte',
+    mode: 'dark',
+    themeColor: '#0d1117',
+    nameKey: 'themes.items.graphiteMatte.name',
+    descriptionKey: 'themes.items.graphiteMatte.description',
+    preview: {
+      appBg: '#0d1117',
+      surfaceBg: '#161b22',
+      elevatedBg: '#21262d',
+      border: '#30363d',
+      textPrimary: '#e6edf3',
+      textSecondary: '#8d96a0',
+      accent: '#f0f6fc',
+      accentContrast: '#0d1117',
+    },
+    chart: {
+      series: ['#58a6ff', '#e3b341', '#bc8cff', '#39c5cf', '#f781b0'],
+      grid: '#262c36',
+      axis: '#8d96a0',
+      reference: '#484f58',
+      tooltipBg: '#161b22',
+      tooltipBorder: '#30363d',
+      tooltipText: '#e6edf3',
+    },
+  },
+  {
+    id: 'neon-pink',
+    mode: 'dark',
+    themeColor: '#0b0a0f',
+    nameKey: 'themes.items.neonPink.name',
+    descriptionKey: 'themes.items.neonPink.description',
+    preview: {
+      appBg: '#0b0a0f',
+      surfaceBg: '#14121b',
+      elevatedBg: '#1e1a29',
+      border: '#2f263d',
+      textPrimary: '#f5eff3',
+      textSecondary: '#b09fb0',
+      accent: '#ff3b9a',
+      accentContrast: '#0b0a0f',
+    },
+    chart: {
+      series: ['#ff3b9a', '#60a5fa', '#fbbf24', '#c084fc', '#2dd4bf'],
+      grid: '#282135',
+      axis: '#b09fb0',
+      reference: '#55466b',
+      tooltipBg: '#14121b',
+      tooltipBorder: '#3a2f4d',
+      tooltipText: '#f5eff3',
+    },
+  },
   {
     id: 'obsidian-volt',
     mode: 'dark',
@@ -120,58 +172,6 @@ export const THEMES: readonly ThemeDefinition[] = [
       tooltipBg: '#1a1512',
       tooltipBorder: '#433730',
       tooltipText: '#faf6f2',
-    },
-  },
-  {
-    id: 'matte-github',
-    mode: 'dark',
-    themeColor: '#0d1117',
-    nameKey: 'themes.items.matteGithub.name',
-    descriptionKey: 'themes.items.matteGithub.description',
-    preview: {
-      appBg: '#0d1117',
-      surfaceBg: '#161b22',
-      elevatedBg: '#21262d',
-      border: '#30363d',
-      textPrimary: '#e6edf3',
-      textSecondary: '#8d96a0',
-      accent: '#f0f6fc',
-      accentContrast: '#0d1117',
-    },
-    chart: {
-      series: ['#e6edf3', '#58a6ff', '#bc8cff', '#e3b341', '#39c5cf'],
-      grid: '#262c36',
-      axis: '#8d96a0',
-      reference: '#484f58',
-      tooltipBg: '#161b22',
-      tooltipBorder: '#30363d',
-      tooltipText: '#e6edf3',
-    },
-  },
-  {
-    id: 'neon-pink',
-    mode: 'dark',
-    themeColor: '#0b0a0f',
-    nameKey: 'themes.items.neonPink.name',
-    descriptionKey: 'themes.items.neonPink.description',
-    preview: {
-      appBg: '#0b0a0f',
-      surfaceBg: '#14121b',
-      elevatedBg: '#1e1a29',
-      border: '#2f263d',
-      textPrimary: '#f5eff3',
-      textSecondary: '#b09fb0',
-      accent: '#ff3b9a',
-      accentContrast: '#0b0a0f',
-    },
-    chart: {
-      series: ['#ff3b9a', '#38bdf8', '#c084fc', '#fbbf24', '#22d3ee'],
-      grid: '#282135',
-      axis: '#b09fb0',
-      reference: '#55466b',
-      tooltipBg: '#14121b',
-      tooltipBorder: '#3a2f4d',
-      tooltipText: '#f5eff3',
     },
   },
   {

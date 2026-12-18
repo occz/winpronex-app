@@ -1,26 +1,26 @@
 <!doctype html>
-<html lang="es" data-theme="obsidian-volt">
+<html lang="es" data-theme="graphite-matte">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#090a0d" />
+    <meta name="theme-color" content="#0d1117" />
     <link rel="icon" type="image/svg+xml" href="/icons/icon.svg" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
     <title>Winpronex</title>
     <script>
       (function () {
         var colors = {
+          'graphite-matte': ['#0d1117', 'dark'],
+          'neon-pink': ['#0b0a0f', 'dark'],
           'obsidian-volt': ['#090a0d', 'dark'],
           'midnight-cobalt': ['#050a18', 'dark'],
           'carbon-ember': ['#100d0b', 'dark'],
-          'matte-github': ['#0d1117', 'dark'],
-          'neon-pink': ['#0b0a0f', 'dark'],
           'nordic-frost': ['#f1f5f9', 'light'],
           'sand-terracotta': ['#f5efe6', 'light']
         };
         try {
           var saved = window.localStorage.getItem('winpronex_theme');
-          var theme = saved && colors[saved] ? saved : 'obsidian-volt';
+          var theme = saved && colors[saved] ? saved : 'graphite-matte';
           document.documentElement.dataset.theme = theme;
           document.documentElement.style.colorScheme = colors[theme][1];
           var meta = document.querySelector('meta[name="theme-color"]');

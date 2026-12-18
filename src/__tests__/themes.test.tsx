@@ -24,31 +24,34 @@ describe('Phase 6 Theme system, ThemesPage, persistence, and mid-workout switchi
     cleanup();
   });
 
-  it('loads obsidian-volt by default, switches themes live (including matte-github and neon-pink), persists to localStorage, and updates meta theme-color', async () => {
-    expect(resolveStoredTheme()).toBe(DEFAULT_THEME_ID);
+  it('loads graphite-matte by default as the first theme, preserves prior themes, switches live (including neon-pink), persists to localStorage, and updates meta theme-color', async () => {
+    expect(DEFAULT_THEME_ID).toBe('graphite-matte');
+    expect(resolveStoredTheme()).toBe('graphite-matte');
     expect(THEMES).toHaveLength(7);
+    expect(THEMES[0].id).toBe('graphite-matte');
+    expect(THEMES.map((t) => t.id)).toEqual([
+      'graphite-matte',
+      'neon-pink',
+      'obsidian-volt',
+      'midnight-cobalt',
+      'carbon-ember',
+      'nordic-frost',
+      'sand-terracotta',
+    ]);
 
     const { unmount } = render(<App />);
 
-    expect(document.documentElement.dataset.theme).toBe('obsidian-volt');
-    expect(
-      document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
-    ).toBe('#090a0d');
-
-    // Open Themes tab
-    fireEvent.click(screen.getByRole('button', { name: 'Temas' }));
-    await screen.findByText('Obsidian Volt');
-    expect(screen.getByText('Matte GitHub')).toBeInTheDocument();
-    expect(screen.getByText('Neon Pink')).toBeInTheDocument();
-
-    // Switch to matte-github (dark matte)
-    fireEvent.click(screen.getByTestId('theme-option-matte-github'));
-    expect(document.documentElement.dataset.theme).toBe('matte-github');
+    expect(document.documentElement.dataset.theme).toBe('graphite-matte');
     expect(document.documentElement.style.colorScheme).toBe('dark');
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('matte-github');
     expect(
       document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
     ).toBe('#0d1117');
+
+    // Open Themes tab (ES)
+    fireEvent.click(screen.getByRole('button', { name: 'Temas' }));
+    await screen.findByText('Grafito Mate');
+    expect(screen.getByText('Rosa Neón')).toBeInTheDocument();
+    expect(screen.getByText('Obsidian Volt')).toBeInTheDocument();
 
     // Switch to neon-pink (dark matte + neon pink)
     fireEvent.click(screen.getByTestId('theme-option-neon-pink'));
@@ -68,6 +71,15 @@ describe('Phase 6 Theme system, ThemesPage, persistence, and mid-workout switchi
       document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
     ).toBe('#f1f5f9');
 
+    // Switch back to graphite-matte explicitly
+    fireEvent.click(screen.getByTestId('theme-option-graphite-matte'));
+    expect(document.documentElement.dataset.theme).toBe('graphite-matte');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('graphite-matte');
+    expect(
+      document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    ).toBe('#0d1117');
+
     // Switch to sand-terracotta
     fireEvent.click(screen.getByTestId('theme-option-sand-terracotta'));
     expect(document.documentElement.dataset.theme).toBe('sand-terracotta');
@@ -75,6 +87,11 @@ describe('Phase 6 Theme system, ThemesPage, persistence, and mid-workout switchi
     expect(
       document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
     ).toBe('#f5efe6');
+
+    // Switch language to EN and verify localized names for the new matte themes
+    fireEvent.click(screen.getByRole('button', { name: 'EN' }));
+    await screen.findByText('Graphite Matte');
+    expect(screen.getByText('Neon Pink')).toBeInTheDocument();
 
     // Remount app -> restores persisted sand-terracotta theme
     unmount();
@@ -86,13 +103,24 @@ describe('Phase 6 Theme system, ThemesPage, persistence, and mid-workout switchi
     window.localStorage.setItem(THEME_STORAGE_KEY, 'neon-pink');
     render(<App />);
     expect(document.documentElement.dataset.theme).toBe('neon-pink');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
     expect(
       document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
     ).toBe('#0b0a0f');
 
-    // Invalid stored value falls back safely to obsidian-volt
+    // Remount with graphite-matte stored -> restores graphite-matte cleanly
+    cleanup();
+    window.localStorage.setItem(THEME_STORAGE_KEY, 'graphite-matte');
+    render(<App />);
+    expect(document.documentElement.dataset.theme).toBe('graphite-matte');
+    expect(document.documentElement.style.colorScheme).toBe('dark');
+    expect(
+      document.querySelector('meta[name="theme-color"]')?.getAttribute('content'),
+    ).toBe('#0d1117');
+
+    // Invalid stored value falls back safely to graphite-matte
     window.localStorage.setItem(THEME_STORAGE_KEY, 'unknown-theme');
-    expect(resolveStoredTheme()).toBe('obsidian-volt');
+    expect(resolveStoredTheme()).toBe('graphite-matte');
   });
 
   it('switches both theme and ES/EN language mid-workout without losing active session state', async () => {

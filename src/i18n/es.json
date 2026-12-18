@@ -302,6 +302,14 @@
     "modeLight": "Claro",
     "activeBadge": "Tema activo",
     "items": {
+      "graphiteMatte": {
+        "name": "Grafito Mate",
+        "description": "Oscuro mate sobrio de bajo brillo con acento claro monocromático."
+      },
+      "neonPink": {
+        "name": "Rosa Neón",
+        "description": "Negro mate profundo con acento rosa neón de alto contraste."
+      },
       "obsidianVolt": {
         "name": "Obsidian Volt",
         "description": "Grafito mate profundo con acento lima de alto contraste."
@@ -313,14 +321,6 @@
       "carbonEmber": {
         "name": "Carbon Ember",
         "description": "Carbón cálido oscuro con energía naranja deportiva."
-      },
-      "matteGithub": {
-        "name": "Matte GitHub",
-        "description": "Negro mate sobrio estilo editor con acento monocromático limpio."
-      },
-      "neonPink": {
-        "name": "Neon Pink",
-        "description": "Negro mate profundo con acento rosa neón de alto impacto."
       },
       "nordicFrost": {
         "name": "Nordic Frost",
