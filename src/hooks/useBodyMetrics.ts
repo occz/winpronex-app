@@ -15,9 +15,13 @@ export function useBodyMetrics() {
   const [saving, setSaving] = useState(false);
 
   const reload = useCallback(async () => {
-    const history = await bodyMetricsRepository.getBodyMetricsHistory();
-    setMetrics(history);
-    setLoading(false);
+    try {
+      const history = await bodyMetricsRepository.getBodyMetricsHistory();
+      setMetrics(history);
+      setLoading(false);
+    } catch {
+      // Ignore transient IndexedDB closure errors on unmount
+    }
   }, []);
 
   useEffect(() => {

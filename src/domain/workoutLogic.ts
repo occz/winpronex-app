@@ -2,11 +2,12 @@ import type { TFunction } from 'i18next';
 import type { SaveWorkoutSetInput } from '../db/repositories/sessionsRepository';
 import { getExerciseDisplayName } from './exerciseDisplay';
 import {
+  CALORIE_CALCULATION_VERSION,
   DEFAULT_BODY_WEIGHT_KG,
   calculateEpley1RM,
   calculateExerciseLiveProjection,
   calculateSessionLiveProjection,
-  calculateSetCalories,
+  evaluateSetCalories,
   getBestExercise1RM,
   getBestExerciseDurationSec,
   resolveBodyWeightSnapshot,
@@ -21,6 +22,7 @@ import type {
   ExerciseLiveProjection,
   ExercisePersonalRecord,
   ExerciseType,
+  OneRmReference,
   PreviousDaySessionSummary,
   PreviousExerciseStats,
   PreviousSetReference,
@@ -191,6 +193,7 @@ export interface InitialWorkoutContext {
   bodyWeightSnapshot?: number;
   previousStatsByExercise?: Record<string, PreviousExerciseStats | null>;
   previousDaySession?: PreviousDaySessionSummary | null;
+  oneRmByExercise?: Record<string, OneRmReference | null>;
 }
 
 export function createInitialWorkoutState(
@@ -203,6 +206,7 @@ export function createInitialWorkoutState(
     context.bodyWeightSnapshot ?? DEFAULT_BODY_WEIGHT_KG,
   );
   const previousStatsByExercise = context.previousStatsByExercise ?? {};
+  const oneRmByExercise = context.oneRmByExercise ?? {};
 
   const exercises: DraftWorkoutExercise[] = day.exercises.map((item) => {
     const count = Math.max(1, item.target_sets);
@@ -222,6 +226,7 @@ export function createInitialWorkoutState(
       sets,
       previousSetsByNumber: previousByExercise[item.exercise.id] ?? {},
       previousStats: previousStatsByExercise[item.exercise.id] ?? null,
+      oneRmReference: oneRmByExercise[item.exercise.id] ?? null,
     };
   });
 
@@ -285,14 +290,21 @@ export function computeWorkoutMetrics(
           reps: validation.parsedReps,
           body_weight_snapshot: bodyWeightSnapshot,
         });
-        const calories = calculateSetCalories({
+        const calorieEval = evaluateSetCalories({
+          exercise_id: item.exercise.id,
           type: item.exercise.type,
           met: item.exercise.met,
+          i18n_key: item.exercise.i18n_key,
+          calorie_family: item.exercise.calorie_family,
+          load_unit: item.exercise.load_unit,
+          variant_key: item.exercise.variant_key,
           body_weight_snapshot: bodyWeightSnapshot,
           weight_kg: validation.parsedWeightKg,
           reps: validation.parsedReps,
           duration_sec: validation.parsedDurationSec,
+          one_rm_reference: item.oneRmReference ?? null,
         });
+        const calories = calorieEval.calories;
 
         snapshots.push({
           completed: true,
@@ -311,6 +323,10 @@ export function computeWorkoutMetrics(
           duration_sec: validation.parsedDurationSec,
           estimated_1rm: estimated1rm,
           calories,
+          calculation_model: calorieEval.calculation_model,
+          one_rm_snapshot: calorieEval.one_rm_snapshot,
+          estimated_rir_snapshot: calorieEval.estimated_rir_snapshot,
+          calculation_version: calorieEval.calculation_version,
           completed: true,
           completed_at: set.completed_at,
         });
@@ -344,6 +360,10 @@ export function computeWorkoutMetrics(
           duration_sec: rawDuration !== null && !Number.isNaN(rawDuration) ? rawDuration : null,
           estimated_1rm: null,
           calories: 0,
+          calculation_model: 'legacy',
+          one_rm_snapshot: null,
+          estimated_rir_snapshot: null,
+          calculation_version: CALORIE_CALCULATION_VERSION,
           completed: false,
           completed_at: null,
         });

@@ -122,6 +122,21 @@ function isValidWorkoutSession(row: unknown): row is WorkoutSession {
 function isValidWorkoutSet(row: unknown): row is WorkoutSet {
   if (!isValidBaseEntity(row)) return false;
   const r = row as unknown as Record<string, unknown>;
+  const validCalcModel =
+    r.calculation_model === undefined ||
+    r.calculation_model === 'legacy' ||
+    r.calculation_model === 'one_rm_estimated';
+  const validOneRmSnapshot =
+    r.one_rm_snapshot === undefined ||
+    r.one_rm_snapshot === null ||
+    isFiniteNumber(r.one_rm_snapshot);
+  const validRirSnapshot =
+    r.estimated_rir_snapshot === undefined ||
+    r.estimated_rir_snapshot === null ||
+    isFiniteNumber(r.estimated_rir_snapshot);
+  const validCalcVersion =
+    r.calculation_version === undefined || typeof r.calculation_version === 'string';
+
   return (
     isNonEmptyString(r.session_id) &&
     isNonEmptyString(r.exercise_id) &&
@@ -131,6 +146,10 @@ function isValidWorkoutSet(row: unknown): row is WorkoutSet {
     (r.duration_sec === null || isFiniteNumber(r.duration_sec)) &&
     (r.estimated_1rm === null || isFiniteNumber(r.estimated_1rm)) &&
     isFiniteNumber(r.calories) &&
+    validCalcModel &&
+    validOneRmSnapshot &&
+    validRirSnapshot &&
+    validCalcVersion &&
     typeof r.completed === 'boolean' &&
     (r.completed_at === null || typeof r.completed_at === 'string')
   );

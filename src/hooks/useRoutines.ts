@@ -36,15 +36,19 @@ export function useRoutines(defaultRoutineName: string) {
     let cancelled = false;
 
     async function init() {
-      await exercisesRepository.ensureSeeded();
-      const routine = await routinesRepository.ensureDefaultRoutine(
-        initialRoutineNameRef.current,
-      );
-      if (cancelled) return;
-      setRoutineId(routine.id);
-      await refreshData(routine.id);
-      if (!cancelled) {
-        setLoading(false);
+      try {
+        await exercisesRepository.ensureSeeded();
+        const routine = await routinesRepository.ensureDefaultRoutine(
+          initialRoutineNameRef.current,
+        );
+        if (cancelled) return;
+        setRoutineId(routine.id);
+        await refreshData(routine.id);
+        if (!cancelled) {
+          setLoading(false);
+        }
+      } catch {
+        // Ignore transient IndexedDB closure errors on unmount
       }
     }
 

@@ -1,8 +1,12 @@
 import type {
+  CalorieCalculationModel,
   Exercise,
+  ExerciseCalorieFamily,
   ExerciseLiveProjection,
   ExercisePersonalRecord,
   ExerciseType,
+  LoadUnit,
+  OneRmReference,
   PreviousDaySessionSummary,
   PreviousExerciseStats,
   RecordValueWithDate,
@@ -18,6 +22,65 @@ export const LOAD_WORK_REFERENCE_MET = 4.5;
 export const DEFAULT_REPS_PER_SET = 10;
 export const DEFAULT_DURATION_SET_SEC = 45;
 export const DEFAULT_REST_BETWEEN_SETS_SEC = 90;
+
+export const CALORIE_CALCULATION_VERSION = 'hybrid-v1';
+
+/**
+ * Centralized experimental parameters for Model B (1RM + estimated RIR heuristic).
+ * These coefficients are configurable heuristics, not physiologically measured constants.
+ */
+export const HYBRID_CALORIE_CONFIG = {
+  baseCoefficient: 0.015,
+  minRir: 0,
+  maxRir: 10,
+  minLoadToOneRmRatio: 0.15,
+  maxLoadToOneRmRatio: 1.5,
+  rirIntensityTable: [
+    { rir: 0, factor: 1.3 },
+    { rir: 1, factor: 1.2 },
+    { rir: 2, factor: 1.1 },
+    { rir: 3, factor: 1.0 },
+    { rir: 4, factor: 0.9 },
+    { rir: 5, factor: 0.8 },
+  ] as const,
+  exerciseFamilyFactors: {
+    heavy_compound: 1.2,
+    medium_compound: 1.1,
+    accessory_compound: 1.0,
+    isolation: 0.85,
+  } as const satisfies Record<ExerciseCalorieFamily, number>,
+} as const;
+
+export const PRELOADED_EXERCISE_CALORIE_FAMILY: Readonly<Record<string, ExerciseCalorieFamily>> = {
+  'exercises.deadlift_barbell': 'heavy_compound',
+  'exercises.barbell_squat': 'heavy_compound',
+  'exercises.romanian_deadlift': 'heavy_compound',
+  'exercises.bulgarian_split_squat': 'heavy_compound',
+  'exercises.barbell_row': 'heavy_compound',
+  'exercises.bench_press_barbell': 'medium_compound',
+  'exercises.incline_dumbbell_press': 'medium_compound',
+  'exercises.leg_press': 'medium_compound',
+  'exercises.hip_thrust': 'medium_compound',
+  'exercises.overhead_press': 'medium_compound',
+  'exercises.pull_up': 'medium_compound',
+  'exercises.chest_dip': 'medium_compound',
+  'exercises.lat_pulldown': 'accessory_compound',
+  'exercises.seated_cable_row': 'accessory_compound',
+  'exercises.push_up': 'accessory_compound',
+  'exercises.bodyweight_squat': 'accessory_compound',
+  'exercises.hanging_leg_raise': 'accessory_compound',
+  'exercises.dumbbell_fly': 'isolation',
+  'exercises.leg_extension': 'isolation',
+  'exercises.leg_curl': 'isolation',
+  'exercises.skull_crusher': 'isolation',
+  'exercises.lateral_raise': 'isolation',
+  'exercises.barbell_curl': 'isolation',
+  'exercises.hammer_curl': 'isolation',
+  'exercises.triceps_pushdown': 'isolation',
+  'exercises.crunch': 'isolation',
+  'exercises.standing_calf_raise': 'isolation',
+  'exercises.face_pull': 'isolation',
+};
 
 export function roundToOneDecimal(value: number): number {
   if (!Number.isFinite(value)) return 0;
@@ -182,19 +245,89 @@ export interface SetCaloriesInput {
   weight_kg?: number | null;
   reps: number | null;
   duration_sec: number | null;
+  exercise_id?: string | null;
+  i18n_key?: string | null;
+  calorie_family?: ExerciseCalorieFamily;
+  load_unit?: LoadUnit;
+  variant_key?: string | null;
+  one_rm_reference?: OneRmReference | null;
+}
+
+export interface SetCaloriesEvaluation {
+  calories: number;
+  calculation_model: CalorieCalculationModel;
+  one_rm_snapshot: number | null;
+  estimated_rir_snapshot: number | null;
+  calculation_version: string;
+  intensity_percentage: number | null;
+  intensity_factor: number | null;
+  exercise_factor: number | null;
+}
+
+export function resolveExerciseCalorieFamily(params: {
+  calorie_family?: ExerciseCalorieFamily;
+  i18n_key?: string | null;
+  met: number;
+}): ExerciseCalorieFamily {
+  if (params.calorie_family) {
+    return params.calorie_family;
+  }
+  if (params.i18n_key && PRELOADED_EXERCISE_CALORIE_FAMILY[params.i18n_key]) {
+    return PRELOADED_EXERCISE_CALORIE_FAMILY[params.i18n_key];
+  }
+  if (params.met >= 5.5) return 'heavy_compound';
+  if (params.met >= 5.0) return 'medium_compound';
+  if (params.met >= 4.5) return 'accessory_compound';
+  return 'isolation';
 }
 
 /**
- * Pure calorie estimation per completed set:
+ * Piecewise-linear interpolation of the heuristic intensity factor for an estimated RIR.
+ * Clamps RIR to [0, 10] and returns 0.80 for RIR >= 5.
+ */
+export function interpolateRirIntensityFactor(estimatedRir: number): number {
+  const table = HYBRID_CALORIE_CONFIG.rirIntensityTable;
+  if (!Number.isFinite(estimatedRir)) {
+    return table[table.length - 1].factor;
+  }
+  const clampedRir = Math.min(
+    HYBRID_CALORIE_CONFIG.maxRir,
+    Math.max(HYBRID_CALORIE_CONFIG.minRir, estimatedRir),
+  );
+
+  if (clampedRir <= table[0].rir) {
+    return table[0].factor;
+  }
+  const last = table[table.length - 1];
+  if (clampedRir >= last.rir) {
+    return last.factor;
+  }
+
+  for (let i = 0; i < table.length - 1; i += 1) {
+    const lower = table[i];
+    const upper = table[i + 1];
+    if (clampedRir >= lower.rir && clampedRir <= upper.rir) {
+      const span = upper.rir - lower.rir;
+      if (span <= 0) return lower.factor;
+      const ratio = (clampedRir - lower.rir) / span;
+      return Math.round((lower.factor + ratio * (upper.factor - lower.factor)) * 10000) / 10000;
+    }
+  }
+
+  return last.factor;
+}
+
+/**
+ * Model A (legacy / fallback) calorie estimation per completed set — preserved unchanged:
  * - Strength (`weight_reps`, `bodyweight`): independent of elapsed/rest time.
- *   effectiveWeight = weight_kg (weight_reps) | body_weight_snapshot + max(0, weight_kg) (bodyweight)
+ *   effectiveWeight   = weight_kg (weight_reps) | body_weight_snapshot + max(0, weight_kg) (bodyweight)
  *   stabilizationKcal = reps * MET * 0.0012 * body_weight_snapshot
  *   loadKcal          = effectiveWeight * reps * 0.018 * (MET / 4.5)
  *   total             = roundToOneDecimal(stabilizationKcal + loadKcal)
  * - Isometric/Duration (`duration`):
  *   total             = roundToOneDecimal(((MET * 3.5 * body_weight_snapshot) / 200) * (duration_sec / 60))
  */
-export function calculateSetCalories(input: SetCaloriesInput): number {
+export function calculateLegacySetCalories(input: SetCaloriesInput): number {
   const met =
     typeof input.met === 'number' && Number.isFinite(input.met) && input.met > 0 ? input.met : 0;
   const bodyWeight =
@@ -243,6 +376,188 @@ export function calculateSetCalories(input: SetCaloriesInput): number {
     effectiveWeightKg * reps * LOAD_WORK_KCAL_COEFF * (met / LOAD_WORK_REFERENCE_MET);
 
   return roundToOneDecimal(Math.max(0, stabilizationKcal + loadKcal));
+}
+
+function normalizeVariantKey(value: string | null | undefined): string | null {
+  if (typeof value !== 'string') return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function resolveCompatibleWorkingWeight(
+  input: SetCaloriesInput,
+  ref: OneRmReference,
+): number | null {
+  if (input.type === 'duration') {
+    return null;
+  }
+  if (ref.is_valid === false) {
+    return null;
+  }
+  if (typeof ref.value !== 'number' || !Number.isFinite(ref.value) || ref.value <= 0) {
+    return null;
+  }
+  if (
+    typeof input.exercise_id !== 'string' ||
+    input.exercise_id.trim().length === 0 ||
+    ref.exercise_id !== input.exercise_id
+  ) {
+    return null;
+  }
+  if (ref.exercise_type !== input.type) {
+    return null;
+  }
+
+  const setUnit: LoadUnit = input.load_unit ?? 'kg';
+  const refUnit: LoadUnit = ref.unit ?? 'kg';
+  if (setUnit !== refUnit) {
+    return null;
+  }
+
+  const setVariant = normalizeVariantKey(input.variant_key);
+  const refVariant = normalizeVariantKey(ref.variant_key);
+  if (setVariant !== refVariant) {
+    return null;
+  }
+
+  const externalLoad =
+    typeof input.weight_kg === 'number' && Number.isFinite(input.weight_kg) && input.weight_kg > 0
+      ? input.weight_kg
+      : 0;
+
+  if (input.type === 'weight_reps') {
+    if (ref.load_basis !== 'external_load' || externalLoad <= 0) {
+      return null;
+    }
+    return externalLoad;
+  }
+
+  // Bodyweight: never treat body weight automatically as external load and never compare
+  // total body weight against an external-only 1RM. Only use Model B when a compatible
+  // weighted-bodyweight external-load 1RM exists and positive external load was logged.
+  if (ref.load_basis === 'weighted_bodyweight_external' && externalLoad > 0) {
+    return externalLoad;
+  }
+
+  return null;
+}
+
+/**
+ * Centralized hybrid calorie selector:
+ * - Always uses Model A (`legacy`) for `duration` exercises or when no compatible valid 1RM exists.
+ * - Uses Model B (`one_rm_estimated`, inverse Epley + estimated RIR heuristic) when a valid,
+ *   compatible 1RM exists for the exact exercise and all inputs fall within reasonable bounds.
+ */
+export function evaluateSetCalories(input: SetCaloriesInput): SetCaloriesEvaluation {
+  const legacyResult = (): SetCaloriesEvaluation => ({
+    calories: calculateLegacySetCalories(input),
+    calculation_model: 'legacy',
+    one_rm_snapshot: null,
+    estimated_rir_snapshot: null,
+    calculation_version: CALORIE_CALCULATION_VERSION,
+    intensity_percentage: null,
+    intensity_factor: null,
+    exercise_factor: null,
+  });
+
+  if (input.type === 'duration') {
+    return legacyResult();
+  }
+
+  const bodyWeight =
+    typeof input.body_weight_snapshot === 'number' &&
+    Number.isFinite(input.body_weight_snapshot) &&
+    input.body_weight_snapshot > 0
+      ? input.body_weight_snapshot
+      : 0;
+  const reps =
+    typeof input.reps === 'number' && Number.isFinite(input.reps) && input.reps > 0
+      ? input.reps
+      : 0;
+  const met =
+    typeof input.met === 'number' && Number.isFinite(input.met) && input.met > 0 ? input.met : 0;
+
+  if (bodyWeight <= 0 || reps <= 0 || met <= 0) {
+    return {
+      calories: 0,
+      calculation_model: 'legacy',
+      one_rm_snapshot: null,
+      estimated_rir_snapshot: null,
+      calculation_version: CALORIE_CALCULATION_VERSION,
+      intensity_percentage: null,
+      intensity_factor: null,
+      exercise_factor: null,
+    };
+  }
+
+  const ref = input.one_rm_reference;
+  if (!ref) {
+    return legacyResult();
+  }
+
+  const workingWeight = resolveCompatibleWorkingWeight(input, ref);
+  if (workingWeight === null) {
+    return legacyResult();
+  }
+
+  const oneRm = ref.value;
+  const loadRatio = workingWeight / oneRm;
+  if (
+    !Number.isFinite(loadRatio) ||
+    loadRatio < HYBRID_CALORIE_CONFIG.minLoadToOneRmRatio ||
+    loadRatio > HYBRID_CALORIE_CONFIG.maxLoadToOneRmRatio
+  ) {
+    return legacyResult();
+  }
+
+  const intensityPercentage = (workingWeight / oneRm) * 100;
+  const estimatedMaxReps = 30 * (oneRm / workingWeight - 1);
+  if (!Number.isFinite(intensityPercentage) || !Number.isFinite(estimatedMaxReps)) {
+    return legacyResult();
+  }
+
+  const rawRir = Math.max(0, estimatedMaxReps - reps);
+  const estimatedRir = Math.min(
+    HYBRID_CALORIE_CONFIG.maxRir,
+    Math.max(HYBRID_CALORIE_CONFIG.minRir, rawRir),
+  );
+  const intensityFactor = interpolateRirIntensityFactor(estimatedRir);
+  const family = resolveExerciseCalorieFamily({
+    calorie_family: input.calorie_family,
+    i18n_key: input.i18n_key,
+    met,
+  });
+  const exerciseFactor = HYBRID_CALORIE_CONFIG.exerciseFamilyFactors[family];
+
+  const rawKcal =
+    bodyWeight *
+    reps *
+    HYBRID_CALORIE_CONFIG.baseCoefficient *
+    exerciseFactor *
+    intensityFactor;
+
+  if (!Number.isFinite(rawKcal) || rawKcal <= 0) {
+    return legacyResult();
+  }
+
+  return {
+    calories: roundToOneDecimal(Math.max(0, rawKcal)),
+    calculation_model: 'one_rm_estimated',
+    one_rm_snapshot: roundToOneDecimal(oneRm),
+    estimated_rir_snapshot: roundToOneDecimal(estimatedRir),
+    calculation_version: CALORIE_CALCULATION_VERSION,
+    intensity_percentage: roundToOneDecimal(intensityPercentage),
+    intensity_factor: intensityFactor,
+    exercise_factor: exerciseFactor,
+  };
+}
+
+/**
+ * Pure calorie estimation per completed set (automatically selects Model B when a valid
+ * compatible `one_rm_reference` is provided, otherwise falls back identically to Model A).
+ */
+export function calculateSetCalories(input: SetCaloriesInput): number {
+  return evaluateSetCalories(input).calories;
 }
 
 export interface CompletedSetSnapshot {

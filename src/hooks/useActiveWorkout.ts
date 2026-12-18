@@ -88,14 +88,18 @@ export function useActiveWorkout() {
   }, [workout !== null]);
 
   const refreshBodyWeightSnapshot = useCallback(async () => {
-    const latestWeight = await sessionsRepository.getLatestBodyWeightSnapshot();
-    setWorkout((prev) => {
-      if (!prev || prev.bodyWeightSnapshot === latestWeight) return prev;
-      return {
-        ...prev,
-        bodyWeightSnapshot: latestWeight,
-      };
-    });
+    try {
+      const latestWeight = await sessionsRepository.getLatestBodyWeightSnapshot();
+      setWorkout((prev) => {
+        if (!prev || prev.bodyWeightSnapshot === latestWeight) return prev;
+        return {
+          ...prev,
+          bodyWeightSnapshot: latestWeight,
+        };
+      });
+    } catch {
+      // Ignore transient IndexedDB closure errors on unmount or reset
+    }
   }, []);
 
   // Refresh body weight snapshot when recovering a persisted draft on mount
@@ -107,13 +111,19 @@ export function useActiveWorkout() {
 
   const startWorkout = useCallback(async (day: RoutineDayWithExercises) => {
     const exerciseIds = day.exercises.map((item) => item.exercise.id);
-    const [bodyWeightSnapshot, previousByExercise, previousStatsByExercise, previousDaySession] =
-      await Promise.all([
-        sessionsRepository.getLatestBodyWeightSnapshot(),
-        sessionsRepository.getPreviousSetsForExercises(exerciseIds),
-        sessionsRepository.getPreviousExerciseStats(exerciseIds),
-        sessionsRepository.getLastCompletedSessionSummaryForDay(day.id),
-      ]);
+    const [
+      bodyWeightSnapshot,
+      previousByExercise,
+      previousStatsByExercise,
+      previousDaySession,
+      oneRmByExercise,
+    ] = await Promise.all([
+      sessionsRepository.getLatestBodyWeightSnapshot(),
+      sessionsRepository.getPreviousSetsForExercises(exerciseIds),
+      sessionsRepository.getPreviousExerciseStats(exerciseIds),
+      sessionsRepository.getLastCompletedSessionSummaryForDay(day.id),
+      sessionsRepository.getValidOneRmByExercise(exerciseIds),
+    ]);
 
     const startMs = Date.now();
     setNowMs(startMs);
@@ -125,6 +135,7 @@ export function useActiveWorkout() {
         bodyWeightSnapshot,
         previousStatsByExercise,
         previousDaySession,
+        oneRmByExercise,
       }),
     );
   }, []);

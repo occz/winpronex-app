@@ -11,6 +11,32 @@ export interface BaseEntity {
 
 export type ExerciseType = 'weight_reps' | 'bodyweight' | 'duration';
 
+export type CalorieCalculationModel = 'legacy' | 'one_rm_estimated';
+
+export type ExerciseCalorieFamily =
+  | 'heavy_compound'
+  | 'medium_compound'
+  | 'accessory_compound'
+  | 'isolation';
+
+export type OneRmLoadBasis =
+  | 'external_load'
+  | 'bodyweight_plus_external'
+  | 'weighted_bodyweight_external';
+
+export type LoadUnit = 'kg' | 'lb' | 'stack' | 'other';
+
+export interface OneRmReference {
+  exercise_id: string;
+  value: number;
+  exercise_type: ExerciseType;
+  load_basis: OneRmLoadBasis;
+  unit?: LoadUnit;
+  variant_key?: string | null;
+  is_valid?: boolean;
+  recorded_at?: string;
+}
+
 export type MuscleGroup =
   | 'chest'
   | 'back'
@@ -31,6 +57,9 @@ export interface Exercise extends BaseEntity {
   met: number;
   sec_per_rep: number;
   is_custom: boolean;
+  calorie_family?: ExerciseCalorieFamily;
+  load_unit?: LoadUnit;
+  variant_key?: string | null;
 }
 
 export interface Routine extends BaseEntity {
@@ -68,6 +97,10 @@ export interface WorkoutSet extends BaseEntity {
   duration_sec: number | null;
   estimated_1rm: number | null;
   calories: number;
+  calculation_model?: CalorieCalculationModel;
+  one_rm_snapshot?: number | null;
+  estimated_rir_snapshot?: number | null;
+  calculation_version?: string;
   completed: boolean;
   completed_at: string | null;
 }
@@ -158,6 +191,7 @@ export interface DraftWorkoutExercise {
   sets: DraftWorkoutSet[];
   previousSetsByNumber: Record<number, PreviousSetReference>;
   previousStats: PreviousExerciseStats | null;
+  oneRmReference?: OneRmReference | null;
 }
 
 export interface ActiveWorkoutState {

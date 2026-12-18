@@ -1,16 +1,20 @@
 import { sortBodyMetricsNewestFirst } from '../../domain/bodyMetricsLogic';
 import {
+  CALORIE_CALCULATION_VERSION,
   calculateEpley1RM,
-  calculateSetCalories,
+  calculateLegacySetCalories,
   computeExercisePersonalRecords,
+  evaluateSetCalories,
   getBestExercise1RM,
   getBestExerciseDurationSec,
   resolveBodyWeightSnapshot,
   roundToOneDecimal,
 } from '../../domain/formulas';
 import type {
+  CalorieCalculationModel,
   Exercise,
   ExercisePersonalRecord,
+  OneRmReference,
   PreviousDaySessionSummary,
   PreviousExerciseStats,
   PreviousSetReference,
@@ -41,6 +45,10 @@ export interface SaveWorkoutSetInput {
   duration_sec: number | null;
   estimated_1rm?: number | null;
   calories?: number;
+  calculation_model?: CalorieCalculationModel;
+  one_rm_snapshot?: number | null;
+  estimated_rir_snapshot?: number | null;
+  calculation_version?: string;
   completed: boolean;
   completed_at: string | null;
 }
@@ -55,6 +63,26 @@ export interface SaveCompletedSessionInput {
   sets: SaveWorkoutSetInput[];
 }
 
+function buildOneRmReferenceFromPersonalRecord(
+  record: ExercisePersonalRecord,
+): OneRmReference | null {
+  const { exercise, best1RM } = record;
+  if (exercise.type === 'duration' || !best1RM || !Number.isFinite(best1RM.value) || best1RM.value <= 0) {
+    return null;
+  }
+
+  return {
+    exercise_id: exercise.id,
+    value: best1RM.value,
+    exercise_type: exercise.type,
+    load_basis: exercise.type === 'weight_reps' ? 'external_load' : 'bodyweight_plus_external',
+    unit: exercise.load_unit ?? 'kg',
+    variant_key: exercise.variant_key ?? null,
+    is_valid: true,
+    recorded_at: best1RM.date,
+  };
+}
+
 function computeHistoricalSetCalories(
   set: WorkoutSet,
   exercise: Exercise | undefined,
@@ -66,7 +94,7 @@ function computeHistoricalSetCalories(
   if (!exercise || !set.completed) {
     return 0;
   }
-  return calculateSetCalories({
+  return calculateLegacySetCalories({
     type: exercise.type,
     met: exercise.met,
     body_weight_snapshot: bodyWeightSnapshot,
@@ -80,6 +108,41 @@ export const sessionsRepository = {
   async getLatestBodyWeightSnapshot(database: WinpronexDatabase = db): Promise<number> {
     const metrics = sortBodyMetricsNewestFirst(await database.body_metrics.toArray());
     return resolveBodyWeightSnapshot(metrics[0]?.weight_kg);
+  },
+
+  /**
+   * Resolves the current valid 1RM reference per requested exercise_id by reusing
+   * the existing personal-records 1RM system across completed sessions.
+   */
+  async getValidOneRmByExercise(
+    exerciseIds: string[],
+    database: WinpronexDatabase = db,
+  ): Promise<Record<string, OneRmReference | null>> {
+    const result: Record<string, OneRmReference | null> = {};
+    const uniqueIds = Array.from(new Set(exerciseIds));
+    for (const id of uniqueIds) {
+      result[id] = null;
+    }
+
+    if (uniqueIds.length === 0) {
+      return result;
+    }
+
+    const [exercises, sessions, sets] = await Promise.all([
+      database.exercises.toArray(),
+      database.workout_sessions.toArray(),
+      database.workout_sets.toArray(),
+    ]);
+
+    const records = computeExercisePersonalRecords(exercises, sessions, sets);
+    const targetSet = new Set(uniqueIds);
+
+    for (const record of records) {
+      if (!targetSet.has(record.exercise.id)) continue;
+      result[record.exercise.id] = buildOneRmReferenceFromPersonalRecord(record);
+    }
+
+    return result;
   },
 
   async saveCompletedSession(
@@ -101,8 +164,30 @@ export const sessionsRepository = {
           input.body_weight_snapshot ?? metrics[0]?.weight_kg,
         );
 
-        const allExercises = await database.exercises.toArray();
+        const [allExercises, existingSessions, existingSets] = await Promise.all([
+          database.exercises.toArray(),
+          database.workout_sessions.toArray(),
+          database.workout_sets.toArray(),
+        ]);
         const exerciseMap = new Map(allExercises.map((e) => [e.id, e]));
+
+        const needsAutoCalories = input.sets.some(
+          (s) => s.completed && (!Number.isFinite(s.calories) || (s.calories ?? 0) <= 0),
+        );
+        const existingOneRmByExercise = new Map<string, OneRmReference | null>();
+        if (needsAutoCalories) {
+          const priorRecords = computeExercisePersonalRecords(
+            allExercises,
+            existingSessions,
+            existingSets,
+          );
+          for (const record of priorRecords) {
+            existingOneRmByExercise.set(
+              record.exercise.id,
+              buildOneRmReferenceFromPersonalRecord(record),
+            );
+          }
+        }
 
         const sessionMeta = createBaseMetadata();
 
@@ -110,6 +195,10 @@ export const sessionsRepository = {
           const exercise = exerciseMap.get(s.exercise_id);
           let estimated1rm: number | null = s.estimated_1rm ?? null;
           let calories = s.calories ?? 0;
+          let calculationModel: CalorieCalculationModel = s.calculation_model ?? 'legacy';
+          let oneRmSnapshot: number | null = s.one_rm_snapshot ?? null;
+          let estimatedRirSnapshot: number | null = s.estimated_rir_snapshot ?? null;
+          let calculationVersion: string = s.calculation_version ?? CALORIE_CALCULATION_VERSION;
 
           if (s.completed && exercise) {
             if (estimated1rm === null && exercise.type !== 'duration') {
@@ -121,18 +210,32 @@ export const sessionsRepository = {
               });
             }
             if (!Number.isFinite(calories) || calories <= 0) {
-              calories = calculateSetCalories({
+              const evaluation = evaluateSetCalories({
+                exercise_id: exercise.id,
                 type: exercise.type,
                 met: exercise.met,
+                i18n_key: exercise.i18n_key,
+                calorie_family: exercise.calorie_family,
+                load_unit: exercise.load_unit,
+                variant_key: exercise.variant_key,
                 body_weight_snapshot: bodyWeightSnapshot,
                 weight_kg: s.weight_kg,
                 reps: s.reps,
                 duration_sec: s.duration_sec,
+                one_rm_reference: existingOneRmByExercise.get(exercise.id) ?? null,
               });
+              calories = evaluation.calories;
+              calculationModel = evaluation.calculation_model;
+              oneRmSnapshot = evaluation.one_rm_snapshot;
+              estimatedRirSnapshot = evaluation.estimated_rir_snapshot;
+              calculationVersion = evaluation.calculation_version;
             }
           } else {
             estimated1rm = null;
             calories = 0;
+            calculationModel = 'legacy';
+            oneRmSnapshot = null;
+            estimatedRirSnapshot = null;
           }
 
           return {
@@ -145,6 +248,10 @@ export const sessionsRepository = {
             duration_sec: s.duration_sec,
             estimated_1rm: estimated1rm,
             calories: roundToOneDecimal(Math.max(0, calories)),
+            calculation_model: calculationModel,
+            one_rm_snapshot: oneRmSnapshot,
+            estimated_rir_snapshot: estimatedRirSnapshot,
+            calculation_version: calculationVersion,
             completed: s.completed,
             completed_at: s.completed_at,
           };
@@ -537,16 +644,39 @@ export const sessionsRepository = {
             })
           : null;
 
-        const calories = existingSet.completed
-          ? calculateSetCalories({
+        const historicalOneRmRef: OneRmReference | null =
+          existingSet.calculation_model === 'one_rm_estimated' &&
+          typeof existingSet.one_rm_snapshot === 'number' &&
+          Number.isFinite(existingSet.one_rm_snapshot) &&
+          existingSet.one_rm_snapshot > 0 &&
+          exercise.type === 'weight_reps'
+            ? {
+                exercise_id: exercise.id,
+                value: existingSet.one_rm_snapshot,
+                exercise_type: exercise.type,
+                load_basis: 'external_load',
+                unit: exercise.load_unit ?? 'kg',
+                variant_key: exercise.variant_key ?? null,
+                is_valid: true,
+              }
+            : null;
+
+        const calorieEval = existingSet.completed
+          ? evaluateSetCalories({
+              exercise_id: exercise.id,
               type: exercise.type,
               met: exercise.met,
+              i18n_key: exercise.i18n_key,
+              calorie_family: exercise.calorie_family,
+              load_unit: exercise.load_unit,
+              variant_key: exercise.variant_key,
               body_weight_snapshot: bodyWeightSnapshot,
               weight_kg: nextWeightKg,
               reps: nextReps,
               duration_sec: nextDurationSec,
+              one_rm_reference: historicalOneRmRef,
             })
-          : 0;
+          : null;
 
         const updateMeta = createUpdateMetadata();
         const updatedSet: WorkoutSet = {
@@ -555,7 +685,11 @@ export const sessionsRepository = {
           reps: nextReps,
           duration_sec: nextDurationSec,
           estimated_1rm: estimated1rm,
-          calories: roundToOneDecimal(Math.max(0, calories)),
+          calories: calorieEval ? roundToOneDecimal(Math.max(0, calorieEval.calories)) : 0,
+          calculation_model: calorieEval?.calculation_model ?? 'legacy',
+          one_rm_snapshot: calorieEval?.one_rm_snapshot ?? null,
+          estimated_rir_snapshot: calorieEval?.estimated_rir_snapshot ?? null,
+          calculation_version: calorieEval?.calculation_version ?? CALORIE_CALCULATION_VERSION,
           ...updateMeta,
         };
 
