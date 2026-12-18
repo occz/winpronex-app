@@ -7,3 +7,4 @@ export { bodyMetricsRepository } from './bodyMetricsRepository';
 export type { AddBodyMetricInput } from './bodyMetricsRepository';
 export { metricsRepository } from './metricsRepository';
 export type { CreateBodyMetricInput } from './metricsRepository';
+export { syncRepository } from './syncRepository';

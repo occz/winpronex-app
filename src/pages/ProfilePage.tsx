@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { BodyMetricsForm } from '../components/BodyMetricsForm';
+import { CloudSyncCard } from '../components/CloudSyncCard';
 import { GlobalBodyMonitor } from '../components/GlobalBodyMonitor';
 import { UserIcon } from '../components/Icons';
 import { IndividualBodyMonitor } from '../components/IndividualBodyMonitor';
 import type { BodyMetricKey } from '../domain/bodyMetricsLogic';
 import { useBodyMetrics } from '../hooks/useBodyMetrics';
+import type { SyncService } from '../sync/syncService';
 
-export function ProfilePage() {
+interface ProfilePageProps {
+  syncServiceOverride?: SyncService;
+}
+
+export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
   const { t } = useTranslation();
   const {
     loading,
@@ -61,6 +67,8 @@ export function ProfilePage() {
           />
         </>
       )}
+
+      <CloudSyncCard service={syncServiceOverride} />
     </div>
   );
 }

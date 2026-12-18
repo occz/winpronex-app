@@ -1,0 +1,78 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && userId == request.auth.uid;
+    }
+
+    function validOwnedDocument(docId) {
+      return isSignedIn()
+        && request.resource.data.user_id == request.auth.uid
+        && request.resource.data.id == docId
+        && request.resource.data.created_at is string
+        && request.resource.data.updated_at is string;
+    }
+
+    // Flat root collections mirroring Dexie.js / SQL tables 1-to-1 (no subcollections)
+    match /exercises/{docId} {
+      allow read: if isOwner(resource.data.user_id);
+      allow create: if validOwnedDocument(docId) && request.resource.data.is_custom == true;
+      allow update: if isOwner(resource.data.user_id)
+        && validOwnedDocument(docId)
+        && request.resource.data.is_custom == true;
+      allow delete: if isOwner(resource.data.user_id);
+    }
+
+    match /routines/{docId} {
+      allow read: if isOwner(resource.data.user_id);
+      allow create: if validOwnedDocument(docId);
+      allow update: if isOwner(resource.data.user_id) && validOwnedDocument(docId);
+      allow delete: if isOwner(resource.data.user_id);
+    }
+
+    match /routine_days/{docId} {
+      allow read: if isOwner(resource.data.user_id);
+      allow create: if validOwnedDocument(docId);
+      allow update: if isOwner(resource.data.user_id) && validOwnedDocument(docId);
+      allow delete: if isOwner(resource.data.user_id);
+    }
+
+    match /routine_exercises/{docId} {
+      allow read: if isOwner(resource.data.user_id);
+      allow create: if validOwnedDocument(docId);
+      allow update: if isOwner(resource.data.user_id) && validOwnedDocument(docId);
+      allow delete: if isOwner(resource.data.user_id);
+    }
+
+    match /workout_sessions/{docId} {
+      allow read: if isOwner(resource.data.user_id);
+      allow create: if validOwnedDocument(docId);
+      allow update: if isOwner(resource.data.user_id) && validOwnedDocument(docId);
+      allow delete: if isOwner(resource.data.user_id);
+    }
+
+    match /workout_sets/{docId} {
+      allow read: if isOwner(resource.data.user_id);
+      allow create: if validOwnedDocument(docId);
+      allow update: if isOwner(resource.data.user_id) && validOwnedDocument(docId);
+      allow delete: if isOwner(resource.data.user_id);
+    }
+
+    match /body_metrics/{docId} {
+      allow read: if isOwner(resource.data.user_id);
+      allow create: if validOwnedDocument(docId);
+      allow update: if isOwner(resource.data.user_id) && validOwnedDocument(docId);
+      allow delete: if isOwner(resource.data.user_id);
+    }
+
+    // Default deny for any undeclared collection or nested path
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -8,10 +8,17 @@ dist/
 npm-debug.log*
 *.log
 
-# Environment
+# Environment & Secrets
 .env
 .env.local
 .env.*.local
+android/app/google-services.json
+
+# Android build artifacts
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
 
 # Editor / OS
 .vscode/

@@ -463,6 +463,20 @@ export function formatShortDate(isoDate: string, language: string): string {
   }).format(parsed);
 }
 
+export function formatDateTime(isoDate: string, language: string): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return isoDate;
+  }
+  const locale = language.startsWith('en') ? 'en-US' : 'es-AR';
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+  }).format(parsed);
+}
+
 export const MIN_TARGET_SETS = 1;
 export const MAX_TARGET_SETS = 20;
 
