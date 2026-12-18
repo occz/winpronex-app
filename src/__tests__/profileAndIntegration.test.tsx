@@ -198,6 +198,7 @@ describe('Phase 3 ProfilePage UI, monitors, soft delete, and ES/EN switch', () =
     await waitFor(() => {
       expect(screen.getByTestId('metric-summary-weight_kg')).toHaveTextContent('+2 kg');
     });
+    await screen.findByText('Medidas guardadas correctamente.');
     expect(screen.getByTestId('metric-summary-weight_kg')).toHaveTextContent('+2.5%');
     expect(screen.getByTestId('metric-summary-waist_mid_cm')).toHaveTextContent('-1.5 cm');
 

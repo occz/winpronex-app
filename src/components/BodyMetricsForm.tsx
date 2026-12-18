@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   BODY_METRIC_DEFINITIONS,
@@ -25,17 +25,15 @@ export function BodyMetricsForm({ latestMetric, saving, onSubmit }: BodyMetricsF
   );
   const [errorKey, setErrorKey] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState(false);
-  const syncedLatestIdRef = useRef<string | null>(latestMetric?.id ?? null);
+  const [syncedLatestId, setSyncedLatestId] = useState<string | null>(latestMetric?.id ?? null);
 
-  useEffect(() => {
-    const nextId = latestMetric?.id ?? null;
-    if (nextId !== syncedLatestIdRef.current) {
-      syncedLatestIdRef.current = nextId;
-      setDraft((prev) =>
-        createDraftFromMetric(latestMetric, prev.recorded_at || getTodayDateInputValue()),
-      );
-    }
-  }, [latestMetric]);
+  const nextLatestId = latestMetric?.id ?? null;
+  if (nextLatestId !== syncedLatestId) {
+    setSyncedLatestId(nextLatestId);
+    setDraft((prev) =>
+      createDraftFromMetric(latestMetric, prev.recorded_at || getTodayDateInputValue()),
+    );
+  }
 
   const handleFieldChange = (field: keyof BodyMetricFormDraft, value: string) => {
     setErrorKey(null);
