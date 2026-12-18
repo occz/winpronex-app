@@ -105,18 +105,27 @@ Se define completo desde la Fase 1 en Dexie.js para evitar migraciones destructi
 * **Ejercicios `duration` (ej. plancha):** No calculan 1RM; su métrica principal es la **mayor duración (segundos)**.
 
 ### 4.3 Estimación de Calorías y Proyecciones
-*Nota: Sin pulsómetro, las calorías en entrenamiento de fuerza son una estimación consistente entre sesiones propias, no una medición clínica.*
-* **Tasa calórica del ejercicio:**
-  `kcal_por_min = (MET * 3.5 * body_weight_snapshot) / 200`
-* **Calorías por serie completada:**
-  * En `weight_reps` / `bodyweight`: `duracion_activa_min = (reps * sec_per_rep) / 60`; se aplica `kcal_por_min` sobre el tiempo activo más un factor de gasto en descanso (ej. 1.5 MET durante el descanso observado o estimado).
-  * En `duration`: `kcal = kcal_por_min * (duration_sec / 60)`.
+*Nota: Sin pulsómetro, las calorías en entrenamiento de fuerza son una estimación consistente basada en el gasto del ejercicio entre sesiones propias, no una medición clínica.*
+* **Ejercicios de fuerza (`weight_reps` y `bodyweight`) — independientes del reloj y de los descansos:**
+  * **Peso efectivo (`peso_efectivo`):**
+    * En `weight_reps`: `weight_kg` (sanitizado a `>= 0`).
+    * En `bodyweight`: `body_weight_snapshot + max(0, weight_kg || 0)`.
+  * **Dos componentes puros por serie completada:**
+    1. **Costo metabólico y de estabilización por repetición:**
+       `kcal_estabilizacion = reps * MET * 0.0012 * body_weight_snapshot`
+    2. **Trabajo mecánico/metabólico por carga levantada (escalado por `MET`):**
+       `kcal_carga = peso_efectivo * reps * 0.018 * (MET / 4.5)`
+  * **Total por serie:** `kcal = kcal_estabilizacion + kcal_carga` (redondeado consistentemente a 1 decimal, `>= 0` y sin `NaN`; devuelve `0` si `reps <= 0`, `MET <= 0` o `body_weight_snapshot <= 0`).
+  * **Propiedades garantizadas:** la misma serie (`peso × reps`) produce siempre las mismas calorías independientemente de la duración total de la sesión o el descanso entre series; levantar mayor carga en las mismas repeticiones siempre incrementa el gasto calórico.
+* **Ejercicios `duration` (ej. plancha):**
+  * **Tasa calórica:** `kcal_por_min = (MET * 3.5 * body_weight_snapshot) / 200`
+  * **Calorías por serie completada (por segundos efectivos):** `kcal = kcal_por_min * (duration_sec / 60)` (devuelve `0` si `duration_sec <= 0`, `MET <= 0` o `body_weight_snapshot <= 0`).
 * **Progreso por ejercicio (en vivo):**
   * Muestra al inicio: último 1RM registrado + calorías quemadas en ese ejercicio en la última sesión.
-  * Calcula `kcal_faltantes = max(0, kcal_ultima_sesion - kcal_actuales_ejercicio)` y traduce ese faltante a **series o repeticiones estimadas** usando el promedio calórico por serie/rep del propio ejercicio.
+  * Calcula `kcal_faltantes = max(0, kcal_ultima_sesion - kcal_actuales_ejercicio)` y traduce ese faltante a **series o repeticiones estimadas** usando el rendimiento calórico por serie/rep del propio ejercicio (independiente del reloj y los descansos en fuerza).
 * **Progreso global de la rutina (en vivo):**
   * Compara calorías acumuladas en la sesión actual vs. `total_calories` de la última sesión completada del mismo `routine_day_id`.
-  * Muestra: ejercicios / series / repeticiones estimadas faltantes para alcanzar esa marca y **tiempo restante estimado** (calculado con el ritmo promedio de la sesión anterior o actual).
+  * Muestra: ejercicios / series / repeticiones estimadas faltantes para alcanzar esa marca y **tiempo restante estimado** (calculado con el ritmo promedio histórico o actual, sin alterar en absoluto el valor de las calorías).
 
 ### 4.4 Cronómetros
 * **Cronómetro global:** Arranca al iniciar la rutina y corre hasta presionar "Finalizar entrenamiento".

@@ -12,10 +12,9 @@ import type {
 } from './types';
 
 export const DEFAULT_BODY_WEIGHT_KG = 75;
-export const REST_MET = 1.5;
-export const DEFAULT_INITIAL_REST_SEC = 60;
-export const MAX_OBSERVED_REST_SEC = 600;
-export const DEFAULT_SEC_PER_REP = 4;
+export const STABILIZATION_KCAL_COEFF = 0.0012;
+export const LOAD_WORK_KCAL_COEFF = 0.018;
+export const LOAD_WORK_REFERENCE_MET = 4.5;
 export const DEFAULT_REPS_PER_SET = 10;
 export const DEFAULT_DURATION_SET_SEC = 45;
 export const DEFAULT_REST_BETWEEN_SETS_SEC = 90;
@@ -168,39 +167,44 @@ export function getBestExerciseDurationSec(sets: readonly SetForDuration[]): num
 
 export function calculateKcalPerMin(met: number, bodyWeightSnapshot: number): number {
   const safeMet = Number.isFinite(met) && met > 0 ? met : 0;
-  const safeWeight = resolveBodyWeightSnapshot(bodyWeightSnapshot);
+  const safeWeight =
+    Number.isFinite(bodyWeightSnapshot) && bodyWeightSnapshot > 0 ? bodyWeightSnapshot : 0;
+  if (safeMet <= 0 || safeWeight <= 0) {
+    return 0;
+  }
   return (safeMet * 3.5 * safeWeight) / 200;
-}
-
-export function computeObservedRestSeconds(
-  previousCompletedAtIso: string | null,
-  currentCompletedAtIso: string | null,
-): number {
-  if (!previousCompletedAtIso || !currentCompletedAtIso) {
-    return DEFAULT_INITIAL_REST_SEC;
-  }
-  const prevMs = Date.parse(previousCompletedAtIso);
-  const currMs = Date.parse(currentCompletedAtIso);
-  if (!Number.isFinite(prevMs) || !Number.isFinite(currMs) || currMs < prevMs) {
-    return DEFAULT_INITIAL_REST_SEC;
-  }
-  const diffSec = (currMs - prevMs) / 1000;
-  return Math.max(0, Math.min(MAX_OBSERVED_REST_SEC, diffSec));
 }
 
 export interface SetCaloriesInput {
   type: ExerciseType;
   met: number;
-  sec_per_rep: number;
   body_weight_snapshot: number;
+  weight_kg?: number | null;
   reps: number | null;
   duration_sec: number | null;
-  rest_sec?: number;
 }
 
+/**
+ * Pure calorie estimation per completed set:
+ * - Strength (`weight_reps`, `bodyweight`): independent of elapsed/rest time.
+ *   effectiveWeight = weight_kg (weight_reps) | body_weight_snapshot + max(0, weight_kg) (bodyweight)
+ *   stabilizationKcal = reps * MET * 0.0012 * body_weight_snapshot
+ *   loadKcal          = effectiveWeight * reps * 0.018 * (MET / 4.5)
+ *   total             = roundToOneDecimal(stabilizationKcal + loadKcal)
+ * - Isometric/Duration (`duration`):
+ *   total             = roundToOneDecimal(((MET * 3.5 * body_weight_snapshot) / 200) * (duration_sec / 60))
+ */
 export function calculateSetCalories(input: SetCaloriesInput): number {
-  const kcalPerMin = calculateKcalPerMin(input.met, input.body_weight_snapshot);
-  if (kcalPerMin <= 0) {
+  const met =
+    typeof input.met === 'number' && Number.isFinite(input.met) && input.met > 0 ? input.met : 0;
+  const bodyWeight =
+    typeof input.body_weight_snapshot === 'number' &&
+    Number.isFinite(input.body_weight_snapshot) &&
+    input.body_weight_snapshot > 0
+      ? input.body_weight_snapshot
+      : 0;
+
+  if (met <= 0 || bodyWeight <= 0) {
     return 0;
   }
 
@@ -211,7 +215,11 @@ export function calculateSetCalories(input: SetCaloriesInput): number {
       input.duration_sec > 0
         ? input.duration_sec
         : 0;
-    return roundToOneDecimal(kcalPerMin * (durationSec / 60));
+    if (durationSec <= 0) {
+      return 0;
+    }
+    const kcalPerMin = calculateKcalPerMin(met, bodyWeight);
+    return roundToOneDecimal(Math.max(0, kcalPerMin * (durationSec / 60)));
   }
 
   const reps =
@@ -222,21 +230,19 @@ export function calculateSetCalories(input: SetCaloriesInput): number {
     return 0;
   }
 
-  const secPerRep =
-    Number.isFinite(input.sec_per_rep) && input.sec_per_rep > 0
-      ? input.sec_per_rep
-      : DEFAULT_SEC_PER_REP;
-  const activeMin = (reps * secPerRep) / 60;
-  const activeKcal = kcalPerMin * activeMin;
+  const safeWeightKg =
+    typeof input.weight_kg === 'number' && Number.isFinite(input.weight_kg) && input.weight_kg > 0
+      ? input.weight_kg
+      : 0;
 
-  const rawRest = input.rest_sec ?? DEFAULT_INITIAL_REST_SEC;
-  const safeRestSec = Number.isFinite(rawRest)
-    ? Math.max(0, Math.min(MAX_OBSERVED_REST_SEC, rawRest))
-    : DEFAULT_INITIAL_REST_SEC;
-  const restKcalPerMin = calculateKcalPerMin(REST_MET, input.body_weight_snapshot);
-  const restKcal = restKcalPerMin * (safeRestSec / 60);
+  const effectiveWeightKg =
+    input.type === 'bodyweight' ? bodyWeight + safeWeightKg : safeWeightKg;
 
-  return roundToOneDecimal(Math.max(0, activeKcal + restKcal));
+  const stabilizationKcal = reps * met * STABILIZATION_KCAL_COEFF * bodyWeight;
+  const loadKcal =
+    effectiveWeightKg * reps * LOAD_WORK_KCAL_COEFF * (met / LOAD_WORK_REFERENCE_MET);
+
+  return roundToOneDecimal(Math.max(0, stabilizationKcal + loadKcal));
 }
 
 export interface CompletedSetSnapshot {
@@ -249,7 +255,7 @@ export interface CompletedSetSnapshot {
 }
 
 export interface ExerciseProjectionInput {
-  exercise: Pick<Exercise, 'type' | 'met' | 'sec_per_rep'>;
+  exercise: Pick<Exercise, 'type' | 'met'>;
   bodyWeightSnapshot: number;
   currentSets: readonly CompletedSetSnapshot[];
   previousStats: PreviousExerciseStats | null;
@@ -354,11 +360,10 @@ export function calculateExerciseLiveProjection(
   const fallbackSetKcal = calculateSetCalories({
     type: exercise.type,
     met: exercise.met,
-    sec_per_rep: exercise.sec_per_rep,
     body_weight_snapshot: bodyWeightSnapshot,
+    weight_kg: null,
     reps: DEFAULT_REPS_PER_SET,
     duration_sec: null,
-    rest_sec: DEFAULT_INITIAL_REST_SEC,
   });
 
   const avgKcalPerSet =

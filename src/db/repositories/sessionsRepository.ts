@@ -1,10 +1,8 @@
 import { sortBodyMetricsNewestFirst } from '../../domain/bodyMetricsLogic';
 import {
-  DEFAULT_INITIAL_REST_SEC,
   calculateEpley1RM,
   calculateSetCalories,
   computeExercisePersonalRecords,
-  computeObservedRestSeconds,
   getBestExercise1RM,
   getBestExerciseDurationSec,
   resolveBodyWeightSnapshot,
@@ -61,7 +59,6 @@ function computeHistoricalSetCalories(
   set: WorkoutSet,
   exercise: Exercise | undefined,
   bodyWeightSnapshot: number,
-  restSec: number,
 ): number {
   if (typeof set.calories === 'number' && Number.isFinite(set.calories) && set.calories > 0) {
     return set.calories;
@@ -72,24 +69,11 @@ function computeHistoricalSetCalories(
   return calculateSetCalories({
     type: exercise.type,
     met: exercise.met,
-    sec_per_rep: exercise.sec_per_rep,
     body_weight_snapshot: bodyWeightSnapshot,
+    weight_kg: set.weight_kg,
     reps: set.reps,
     duration_sec: set.duration_sec,
-    rest_sec: restSec,
   });
-}
-
-function buildRestMapForSets(sets: readonly WorkoutSet[]): Map<string, number> {
-  const completed = sets
-    .filter((s) => s.completed && s.completed_at !== null)
-    .sort((a, b) => (a.completed_at ?? '').localeCompare(b.completed_at ?? ''));
-  const map = new Map<string, number>();
-  for (let i = 0; i < completed.length; i++) {
-    const prevIso = i > 0 ? completed[i - 1].completed_at : null;
-    map.set(completed[i].id, computeObservedRestSeconds(prevIso, completed[i].completed_at));
-  }
-  return map;
 }
 
 export const sessionsRepository = {
@@ -122,24 +106,7 @@ export const sessionsRepository = {
 
         const sessionMeta = createBaseMetadata();
 
-        const orderedCompletedEntries = input.sets
-          .map((s, index) => ({ index, completed_at: s.completed_at, completed: s.completed }))
-          .filter(
-            (entry): entry is { index: number; completed_at: string; completed: true } =>
-              entry.completed && entry.completed_at !== null,
-          )
-          .sort((a, b) => a.completed_at.localeCompare(b.completed_at) || a.index - b.index);
-
-        const restByIndex = new Map<number, number>();
-        for (let i = 0; i < orderedCompletedEntries.length; i++) {
-          const prevIso = i > 0 ? orderedCompletedEntries[i - 1].completed_at : null;
-          restByIndex.set(
-            orderedCompletedEntries[i].index,
-            computeObservedRestSeconds(prevIso, orderedCompletedEntries[i].completed_at),
-          );
-        }
-
-        const workoutSets: WorkoutSet[] = input.sets.map((s, index) => {
+        const workoutSets: WorkoutSet[] = input.sets.map((s) => {
           const exercise = exerciseMap.get(s.exercise_id);
           let estimated1rm: number | null = s.estimated_1rm ?? null;
           let calories = s.calories ?? 0;
@@ -154,15 +121,13 @@ export const sessionsRepository = {
               });
             }
             if (!Number.isFinite(calories) || calories <= 0) {
-              const restSec = restByIndex.get(index);
               calories = calculateSetCalories({
                 type: exercise.type,
                 met: exercise.met,
-                sec_per_rep: exercise.sec_per_rep,
                 body_weight_snapshot: bodyWeightSnapshot,
+                weight_kg: s.weight_kg,
                 reps: s.reps,
                 duration_sec: s.duration_sec,
-                rest_sec: restSec,
               });
             }
           } else {
@@ -361,19 +326,11 @@ export const sessionsRepository = {
       const sessionAllSets = allSets.filter(
         (s) => s.session_id === latest.sessionId && s.deleted_at === null && s.completed,
       );
-      const restMap = buildRestMapForSets(sessionAllSets);
       const exSets = sessionAllSets.filter((s) => s.exercise_id === exerciseId);
 
       const lastCalories = roundToOneDecimal(
         exSets.reduce(
-          (sum, s) =>
-            sum +
-            computeHistoricalSetCalories(
-              s,
-              exercise,
-              bodyWeight,
-              restMap.get(s.id) ?? DEFAULT_INITIAL_REST_SEC,
-            ),
+          (sum, s) => sum + computeHistoricalSetCalories(s, exercise, bodyWeight),
           0,
         ),
       );
@@ -418,7 +375,6 @@ export const sessionsRepository = {
     const completedSets = sets.filter((s) => s.completed);
     const exerciseMap = new Map(allExercises.map((e) => [e.id, e]));
     const bodyWeight = resolveBodyWeightSnapshot(matching.body_weight_snapshot);
-    const restMap = buildRestMapForSets(completedSets);
 
     const totalCalories =
       matching.total_calories > 0
@@ -427,12 +383,7 @@ export const sessionsRepository = {
             completedSets.reduce(
               (sum, s) =>
                 sum +
-                computeHistoricalSetCalories(
-                  s,
-                  exerciseMap.get(s.exercise_id),
-                  bodyWeight,
-                  restMap.get(s.id) ?? DEFAULT_INITIAL_REST_SEC,
-                ),
+                computeHistoricalSetCalories(s, exerciseMap.get(s.exercise_id), bodyWeight),
               0,
             ),
           );
@@ -482,7 +433,6 @@ export const sessionsRepository = {
           a.set_number - b.set_number,
       );
       const bodyWeight = resolveBodyWeightSnapshot(session.body_weight_snapshot);
-      const restMap = buildRestMapForSets(sessionSets);
 
       const setsByExercise = new Map<string, WorkoutSet[]>();
       const orderedExerciseIds: string[] = [];
@@ -506,14 +456,7 @@ export const sessionsRepository = {
         );
         const totalCalories = roundToOneDecimal(
           exSets.reduce(
-            (sum, s) =>
-              sum +
-              computeHistoricalSetCalories(
-                s,
-                exercise,
-                bodyWeight,
-                restMap.get(s.id) ?? DEFAULT_INITIAL_REST_SEC,
-              ),
+            (sum, s) => sum + computeHistoricalSetCalories(s, exercise, bodyWeight),
             0,
           ),
         );
@@ -581,9 +524,6 @@ export const sessionsRepository = {
           await database.workout_sets.where('session_id').equals(session.id).toArray()
         ).filter((s) => s.deleted_at === null);
 
-        const restMap = buildRestMapForSets(sessionSets);
-        const restSec = restMap.get(existingSet.id) ?? DEFAULT_INITIAL_REST_SEC;
-
         const nextWeightKg = exercise.type === 'duration' ? null : input.weight_kg;
         const nextReps = exercise.type === 'duration' ? null : input.reps;
         const nextDurationSec = exercise.type === 'duration' ? input.duration_sec : null;
@@ -601,11 +541,10 @@ export const sessionsRepository = {
           ? calculateSetCalories({
               type: exercise.type,
               met: exercise.met,
-              sec_per_rep: exercise.sec_per_rep,
               body_weight_snapshot: bodyWeightSnapshot,
+              weight_kg: nextWeightKg,
               reps: nextReps,
               duration_sec: nextDurationSec,
-              rest_sec: restSec,
             })
           : 0;
 
@@ -631,12 +570,7 @@ export const sessionsRepository = {
             if (!s.completed) return sum;
             return (
               sum +
-              computeHistoricalSetCalories(
-                s,
-                exerciseMap.get(s.exercise_id),
-                bodyWeightSnapshot,
-                restMap.get(s.id) ?? DEFAULT_INITIAL_REST_SEC,
-              )
+              computeHistoricalSetCalories(s, exerciseMap.get(s.exercise_id), bodyWeightSnapshot)
             );
           }, 0),
         );

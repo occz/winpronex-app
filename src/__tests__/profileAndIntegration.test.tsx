@@ -139,11 +139,10 @@ describe('Phase 3 bodyMetricsRepository & Phase 2 + Phase 3 workout integration'
     const defaultWeightKcal = calculateSetCalories({
       type: 'bodyweight',
       met: pullUp.met,
-      sec_per_rep: pullUp.sec_per_rep,
       body_weight_snapshot: 75,
+      weight_kg: null,
       reps: 10,
       duration_sec: null,
-      rest_sec: 60,
     });
     expect(saved.sets[0].calories).toBeGreaterThan(defaultWeightKcal);
     expect(saved.session.total_calories).toBeCloseTo(

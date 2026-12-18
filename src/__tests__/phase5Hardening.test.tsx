@@ -118,10 +118,13 @@ describe('Phase 5 Hardening: active workout recovery, timestamp timers, Wake Loc
       ],
     });
 
-    // Verify initial 1RM: 80 * (1 + 10/30) = 106.7
+    // Verify initial 1RM: 80 * (1 + 10/30) = 106.7 and load-based calories:
+    // stab = 10 * 5.0 * 0.0012 * 75 = 4.5, load = 80 * 10 * 0.018 * (5.0 / 4.5) = 16.0 -> 20.5 kcal
     expect(saved.sets[0].estimated_1rm).toBe(106.7);
+    expect(saved.sets[0].calories).toBe(20.5);
 
     // Edit via UI in RecordsPage -> 100 kg x 6 -> 1RM = 120 kg
+    // stab = 6 * 5.0 * 0.0012 * 75 = 2.7, load = 100 * 6 * 0.018 * (5.0 / 4.5) = 12.0 -> 14.7 kcal
     render(<App />);
     fireEvent.click(screen.getByRole('button', { name: 'Registros y Récords' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Ver detalle de la sesión' }));
@@ -135,9 +138,10 @@ describe('Phase 5 Hardening: active workout recovery, timestamp timers, Wake Loc
 
     const updatedSet = await db.workout_sets.get(saved.sets[0].id);
     expect(updatedSet?.estimated_1rm).toBe(120);
+    expect(updatedSet?.calories).toBe(14.7);
     expect(updatedSet?.sync_status).toBe('pending');
     const updatedSession = await db.workout_sessions.get(saved.session.id);
-    expect(updatedSession?.total_calories).toBe(updatedSet?.calories);
+    expect(updatedSession?.total_calories).toBe(14.7);
     expect(updatedSession?.sync_status).toBe('pending');
 
     // PR tab reflects updated 120 kg 1RM

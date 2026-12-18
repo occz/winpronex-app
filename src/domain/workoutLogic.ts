@@ -7,7 +7,6 @@ import {
   calculateExerciseLiveProjection,
   calculateSessionLiveProjection,
   calculateSetCalories,
-  computeObservedRestSeconds,
   getBestExercise1RM,
   getBestExerciseDurationSec,
   resolveBodyWeightSnapshot,
@@ -264,26 +263,6 @@ export function computeWorkoutMetrics(
 ): ComputedWorkoutMetrics {
   const bodyWeightSnapshot = resolveBodyWeightSnapshot(workout.bodyWeightSnapshot);
 
-  // Build chronological rest map across all completed sets in the active session
-  const completedEntries: Array<{ clientKey: string; completedAt: string }> = [];
-  for (const item of workout.exercises) {
-    for (const set of item.sets) {
-      if (set.completed && set.completed_at) {
-        completedEntries.push({ clientKey: set.clientKey, completedAt: set.completed_at });
-      }
-    }
-  }
-  completedEntries.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
-
-  const restByClientKey = new Map<string, number>();
-  for (let i = 0; i < completedEntries.length; i++) {
-    const prevIso = i > 0 ? completedEntries[i - 1].completedAt : null;
-    restByClientKey.set(
-      completedEntries[i].clientKey,
-      computeObservedRestSeconds(prevIso, completedEntries[i].completedAt),
-    );
-  }
-
   const setsPayload: SaveWorkoutSetInput[] = [];
   const exerciseProjections: Record<string, ExerciseLiveProjection> = {};
   const exerciseSummaries: CompletedExerciseSummary[] = [];
@@ -300,7 +279,6 @@ export function computeWorkoutMetrics(
     for (const set of item.sets) {
       const validation = validateDraftSetForCompletion(set, item.exercise.type);
       if (set.completed && validation.valid) {
-        const restSec = restByClientKey.get(set.clientKey);
         const estimated1rm = calculateEpley1RM({
           type: item.exercise.type,
           weight_kg: validation.parsedWeightKg,
@@ -310,11 +288,10 @@ export function computeWorkoutMetrics(
         const calories = calculateSetCalories({
           type: item.exercise.type,
           met: item.exercise.met,
-          sec_per_rep: item.exercise.sec_per_rep,
           body_weight_snapshot: bodyWeightSnapshot,
+          weight_kg: validation.parsedWeightKg,
           reps: validation.parsedReps,
           duration_sec: validation.parsedDurationSec,
-          rest_sec: restSec,
         });
 
         snapshots.push({
