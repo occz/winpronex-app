@@ -7,6 +7,7 @@ import {
 } from '../../domain/backupLogic';
 import type { BaseEntity } from '../../domain/types';
 import { db, type WinpronexDatabase } from '../database';
+import { seedExercises } from '../seedExercises';
 
 const BACKUP_TABLE_KEYS: readonly (keyof WinpronexBackupTables)[] = [
   'exercises',
@@ -110,5 +111,19 @@ export const backupRepository = {
 
       return { importedCount, skippedCount };
     });
+  },
+
+  /**
+   * Permanently clears all local user tables in Dexie and re-seeds the
+   * preloaded exercise catalog so the app returns to a clean initial state.
+   */
+  async resetAllData(database: WinpronexDatabase = db): Promise<void> {
+    const tables = BACKUP_TABLE_KEYS.map((key) => getTable(database, key));
+    await database.transaction('rw', tables, async () => {
+      for (const table of tables) {
+        await table.clear();
+      }
+    });
+    await seedExercises(database);
   },
 };

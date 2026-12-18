@@ -44,6 +44,14 @@ function AppContent() {
     setViewingWorkout(false);
   };
 
+  const handleDataReset = async () => {
+    activeWorkout.discardWorkout();
+    activeWorkout.dismissSummary();
+    setViewingWorkout(false);
+    setSavedNoticeVisible(false);
+    await routines.reload();
+  };
+
   const handleSelectTab = (tab: AppTab) => {
     setActiveTab(tab);
     if (tab !== 'routines') {
@@ -150,7 +158,11 @@ function AppContent() {
         ) : activeTab === 'records' ? (
           <RecordsPage />
         ) : activeTab === 'profile' ? (
-          <ProfilePage onBodyMetricsChanged={activeWorkout.refreshBodyWeightSnapshot} />
+          <ProfilePage
+            onBodyMetricsChanged={activeWorkout.refreshBodyWeightSnapshot}
+            onDataImported={routines.reload}
+            onDataReset={handleDataReset}
+          />
         ) : (
           <ThemesPage />
         )}

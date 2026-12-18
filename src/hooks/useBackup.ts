@@ -1,6 +1,27 @@
 import { useCallback, useState } from 'react';
 import { backupRepository } from '../db/repositories';
 import { buildBackupFilename } from '../domain/backupLogic';
+import { ACTIVE_WORKOUT_DRAFT_STORAGE_KEY } from '../domain/workoutLogic';
+import { LAST_SYNCED_STORAGE_KEY_PREFIX } from '../sync/syncService';
+
+function clearLocalUserDataStorage(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    window.localStorage.removeItem(ACTIVE_WORKOUT_DRAFT_STORAGE_KEY);
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i);
+      if (key && key.startsWith(LAST_SYNCED_STORAGE_KEY_PREFIX)) {
+        keysToRemove.push(key);
+      }
+    }
+    for (const key of keysToRemove) {
+      window.localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore restricted storage errors
+  }
+}
 
 export function useBackup(onImported?: () => Promise<void>) {
   const [busy, setBusy] = useState(false);
@@ -68,5 +89,39 @@ export function useBackup(onImported?: () => Promise<void>) {
     feedback,
     exportJsonBackup,
     importJsonBackup,
+  };
+}
+
+export function useResetData(onAfterReset?: () => Promise<void>) {
+  const [resetting, setResetting] = useState(false);
+  const [feedback, setFeedback] = useState<{
+    type: 'success' | 'error';
+    key: string;
+  } | null>(null);
+
+  const resetAllData = useCallback(async () => {
+    if (resetting) return false;
+    setResetting(true);
+    setFeedback(null);
+    try {
+      await backupRepository.resetAllData();
+      clearLocalUserDataStorage();
+      if (onAfterReset) {
+        await onAfterReset();
+      }
+      setFeedback({ type: 'success', key: 'resetData.successNotice' });
+      return true;
+    } catch {
+      setFeedback({ type: 'error', key: 'resetData.errorGeneric' });
+      return false;
+    } finally {
+      setResetting(false);
+    }
+  }, [resetting, onAfterReset]);
+
+  return {
+    resetting,
+    feedback,
+    resetAllData,
   };
 }

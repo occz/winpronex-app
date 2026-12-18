@@ -22,10 +22,20 @@ export function useRoutines(defaultRoutineName: string) {
     setExercises(loadedExercises);
   }, []);
 
+  const bootstrap = useCallback(async () => {
+    await exercisesRepository.ensureSeeded();
+    const routine = await routinesRepository.ensureDefaultRoutine(
+      initialRoutineNameRef.current,
+    );
+    setRoutineId(routine.id);
+    await refreshData(routine.id);
+    setLoading(false);
+  }, [refreshData]);
+
   useEffect(() => {
     let cancelled = false;
 
-    async function bootstrap() {
+    async function init() {
       await exercisesRepository.ensureSeeded();
       const routine = await routinesRepository.ensureDefaultRoutine(
         initialRoutineNameRef.current,
@@ -38,7 +48,7 @@ export function useRoutines(defaultRoutineName: string) {
       }
     }
 
-    void bootstrap();
+    void init();
 
     return () => {
       cancelled = true;
@@ -153,6 +163,7 @@ export function useRoutines(defaultRoutineName: string) {
     loading,
     days,
     exercises,
+    reload: bootstrap,
     createDay,
     updateDayName,
     deleteDay,

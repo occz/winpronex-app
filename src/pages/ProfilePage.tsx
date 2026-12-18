@@ -6,6 +6,7 @@ import { GlobalBodyMonitor } from '../components/GlobalBodyMonitor';
 import { UserIcon } from '../components/Icons';
 import { IndividualBodyMonitor } from '../components/IndividualBodyMonitor';
 import { LocalBackupCard } from '../components/LocalBackupCard';
+import { ResetDataCard } from '../components/ResetDataCard';
 import type { BodyMetricKey } from '../domain/bodyMetricsLogic';
 import { useBodyMetrics } from '../hooks/useBodyMetrics';
 import type { SyncService } from '../sync/syncService';
@@ -13,9 +14,16 @@ import type { SyncService } from '../sync/syncService';
 interface ProfilePageProps {
   syncServiceOverride?: SyncService;
   onBodyMetricsChanged?: () => void | Promise<void>;
+  onDataImported?: () => void | Promise<void>;
+  onDataReset?: () => void | Promise<void>;
 }
 
-export function ProfilePage({ syncServiceOverride, onBodyMetricsChanged }: ProfilePageProps) {
+export function ProfilePage({
+  syncServiceOverride,
+  onBodyMetricsChanged,
+  onDataImported,
+  onDataReset,
+}: ProfilePageProps) {
   const { t } = useTranslation();
   const {
     loading,
@@ -43,7 +51,13 @@ export function ProfilePage({ syncServiceOverride, onBodyMetricsChanged }: Profi
 
   const handleReload = async () => {
     await reload();
+    await onDataImported?.();
     void onBodyMetricsChanged?.();
+  };
+
+  const handleDataReset = async () => {
+    await onDataReset?.();
+    await reload();
   };
 
   if (loading) {
@@ -88,6 +102,7 @@ export function ProfilePage({ syncServiceOverride, onBodyMetricsChanged }: Profi
 
       <LocalBackupCard onImported={handleReload} />
       <CloudSyncCard service={syncServiceOverride} />
+      <ResetDataCard onReset={handleDataReset} />
     </div>
   );
 }

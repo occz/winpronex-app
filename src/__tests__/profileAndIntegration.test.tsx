@@ -287,4 +287,95 @@ describe('Phase 3 ProfilePage UI, monitors, soft delete, and ES/EN switch', () =
     expect(sets).toHaveLength(1);
     expect(sets[0].calories).toBe(38.4);
   });
+
+  it('resets all local data from ProfilePage after confirmation while preserving preloaded catalog and theme/lang', async () => {
+    window.localStorage.clear();
+    window.localStorage.setItem('winpronex_theme', 'neon-pink');
+    window.localStorage.setItem('winpronex_last_synced_at:user-1', '2026-12-18T12:00:00.000Z');
+
+    await exercisesRepository.ensureSeeded();
+    const routine = await routinesRepository.ensureDefaultRoutine('Mi Rutina');
+    const day = await routinesRepository.createDay(routine.id, 'Día Borrable');
+    const customEx = await exercisesRepository.createCustom({
+      name: 'Curl Especial',
+      muscle_group: 'biceps',
+      type: 'weight_reps',
+    });
+    await routinesRepository.addExerciseToDay(day.id, customEx.id, 2);
+
+    await bodyMetricsRepository.addBodyMetric({
+      recorded_at: '2026-12-18',
+      weight_kg: 92,
+      height_cm: 180,
+      waist_high_cm: 85,
+      waist_mid_cm: 90,
+      hip_cm: 100,
+    });
+
+    await sessionsRepository.saveCompletedSession({
+      routine_day_id: day.id,
+      started_at: '2026-12-18T10:00:00.000Z',
+      finished_at: '2026-12-18T10:25:00.000Z',
+      duration_sec: 1500,
+      sets: [
+        {
+          exercise_id: customEx.id,
+          set_number: 1,
+          weight_kg: 30,
+          reps: 10,
+          duration_sec: null,
+          completed: true,
+          completed_at: '2026-12-18T10:05:00.000Z',
+        },
+      ],
+    });
+
+    render(<App />);
+
+    // Start an active workout so we also verify active workout draft is cleared
+    fireEvent.click(await screen.findByRole('button', { name: 'Iniciar entrenamiento' }));
+    await screen.findByTestId('global-timer');
+
+    // Open Profile tab -> Cancel first, verify nothing deleted
+    fireEvent.click(screen.getByRole('button', { name: 'Mi Perfil' }));
+    await screen.findByText('Monitor Global');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar todo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+    expect(screen.getByText('Monitor Global')).toBeInTheDocument();
+    expect((await db.body_metrics.toArray()).length).toBe(1);
+
+    // Trigger reset and confirm
+    fireEvent.click(screen.getByRole('button', { name: 'Borrar todo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sí, borrar todo' }));
+
+    await screen.findByText(
+      'Todos los datos locales fueron borrados. La aplicación volvió a su estado inicial.',
+    );
+    await screen.findByText('Todavía no registraste medidas corporales');
+
+    // Active workout banner is gone and all user tables are empty while seed catalog is intact
+    expect(screen.queryByTestId('active-workout-banner')).not.toBeInTheDocument();
+    expect(await db.body_metrics.toArray()).toHaveLength(0);
+    expect(await db.workout_sessions.toArray()).toHaveLength(0);
+    expect(await db.workout_sets.toArray()).toHaveLength(0);
+    expect(await db.routine_days.toArray()).toHaveLength(0);
+    expect(await db.routine_exercises.toArray()).toHaveLength(0);
+
+    const remainingExercises = await db.exercises.toArray();
+    expect(remainingExercises.length).toBeGreaterThan(20);
+    expect(remainingExercises.every((ex) => !ex.is_custom)).toBe(true);
+
+    // Draft & sync cursor cleared; theme preference preserved
+    expect(window.localStorage.getItem('winpronex_active_workout_draft')).toBeNull();
+    expect(window.localStorage.getItem('winpronex_last_synced_at:user-1')).toBeNull();
+    expect(window.localStorage.getItem('winpronex_theme')).toBe('neon-pink');
+
+    // Routines and Records tabs reflect clean empty state immediately
+    fireEvent.click(screen.getByRole('button', { name: 'Rutinas' }));
+    expect(screen.queryByText('Día Borrable')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Registros y Récords' }));
+    await screen.findByText('Todavía no tenés sesiones registradas');
+  });
 });

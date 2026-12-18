@@ -227,6 +227,17 @@
     "errorInvalidRecords": "El archivo contiene registros incompletos o inválidos. Tus datos locales no se modificaron.",
     "errorGeneric": "No se pudo completar la operación de respaldo."
   },
+  "resetData": {
+    "sectionTitle": "Reiniciar aplicación",
+    "sectionSubtitle": "Borra todas tus rutinas, entrenamientos, récords, ejercicios personalizados y medidas corporales de este dispositivo.",
+    "triggerButton": "Borrar todo",
+    "confirmMessage": "¿Seguro que querés borrar todos los datos locales? Esta acción reinicia rutinas, historial, récords y medidas corporales a cero (no se puede deshacer).",
+    "confirmButton": "Sí, borrar todo",
+    "cancelButton": "Cancelar",
+    "resetting": "Borrando...",
+    "successNotice": "Todos los datos locales fueron borrados. La aplicación volvió a su estado inicial.",
+    "errorGeneric": "No se pudieron borrar los datos locales."
+  },
   "profile": {
     "title": "Mi Perfil",
     "subtitle": "Registro objetivo de tus 5 medidas corporales y su evolución en el tiempo.",

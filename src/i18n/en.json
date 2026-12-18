@@ -227,6 +227,17 @@
     "errorInvalidRecords": "The file contains incomplete or invalid records. Your local data was not modified.",
     "errorGeneric": "Could not complete the backup operation."
   },
+  "resetData": {
+    "sectionTitle": "Reset application",
+    "sectionSubtitle": "Deletes all your routines, workouts, records, custom exercises, and body measurements from this device.",
+    "triggerButton": "Delete all data",
+    "confirmMessage": "Are you sure you want to delete all local data? This resets routines, history, records, and body measurements back to zero and cannot be undone.",
+    "confirmButton": "Yes, delete all",
+    "cancelButton": "Cancel",
+    "resetting": "Deleting...",
+    "successNotice": "All local data has been deleted. The app has been reset to its initial state.",
+    "errorGeneric": "Could not delete local data."
+  },
   "profile": {
     "title": "My Profile",
     "subtitle": "Objective tracking of your 5 body measurements and their evolution over time.",
