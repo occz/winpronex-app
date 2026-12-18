@@ -448,7 +448,10 @@ export function filterPersonalRecordsByLanguage(
 }
 
 export function formatShortDate(isoDate: string, language: string): string {
-  const parsed = new Date(isoDate);
+  const dateOnlyMatch = /^(\d{4})-(\d{2})-(\d{2})$/.exec(isoDate.trim());
+  const parsed = dateOnlyMatch
+    ? new Date(Number(dateOnlyMatch[1]), Number(dateOnlyMatch[2]) - 1, Number(dateOnlyMatch[3]))
+    : new Date(isoDate);
   if (Number.isNaN(parsed.getTime())) {
     return isoDate;
   }

@@ -1,3 +1,4 @@
+import { sortBodyMetricsNewestFirst } from '../../domain/bodyMetricsLogic';
 import {
   DEFAULT_INITIAL_REST_SEC,
   calculateEpley1RM,
@@ -82,9 +83,7 @@ function buildRestMapForSets(sets: readonly WorkoutSet[]): Map<string, number> {
 
 export const sessionsRepository = {
   async getLatestBodyWeightSnapshot(database: WinpronexDatabase = db): Promise<number> {
-    const metrics = (await database.body_metrics.toArray())
-      .filter((m) => m.deleted_at === null)
-      .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at));
+    const metrics = sortBodyMetricsNewestFirst(await database.body_metrics.toArray());
     return resolveBodyWeightSnapshot(metrics[0]?.weight_kg);
   },
 
@@ -101,9 +100,7 @@ export const sessionsRepository = {
         database.exercises,
       ],
       async () => {
-        const metrics = (await database.body_metrics.toArray())
-          .filter((m) => m.deleted_at === null)
-          .sort((a, b) => b.recorded_at.localeCompare(a.recorded_at));
+        const metrics = sortBodyMetricsNewestFirst(await database.body_metrics.toArray());
 
         const bodyWeightSnapshot = resolveBodyWeightSnapshot(
           input.body_weight_snapshot ?? metrics[0]?.weight_kg,
