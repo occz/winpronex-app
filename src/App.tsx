@@ -88,6 +88,7 @@ function AppContent() {
                 type="button"
                 onClick={() => {
                   activeWorkout.acknowledgeRecovery();
+                  void activeWorkout.refreshBodyWeightSnapshot();
                   setActiveTab('routines');
                   setViewingWorkout(true);
                 }}
@@ -149,7 +150,7 @@ function AppContent() {
         ) : activeTab === 'records' ? (
           <RecordsPage />
         ) : activeTab === 'profile' ? (
-          <ProfilePage />
+          <ProfilePage onBodyMetricsChanged={activeWorkout.refreshBodyWeightSnapshot} />
         ) : (
           <ThemesPage />
         )}

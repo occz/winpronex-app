@@ -87,6 +87,24 @@ export function useActiveWorkout() {
     };
   }, [workout !== null]);
 
+  const refreshBodyWeightSnapshot = useCallback(async () => {
+    const latestWeight = await sessionsRepository.getLatestBodyWeightSnapshot();
+    setWorkout((prev) => {
+      if (!prev || prev.bodyWeightSnapshot === latestWeight) return prev;
+      return {
+        ...prev,
+        bodyWeightSnapshot: latestWeight,
+      };
+    });
+  }, []);
+
+  // Refresh body weight snapshot when recovering a persisted draft on mount
+  useEffect(() => {
+    if (initialDraft) {
+      void refreshBodyWeightSnapshot();
+    }
+  }, [initialDraft, refreshBodyWeightSnapshot]);
+
   const startWorkout = useCallback(async (day: RoutineDayWithExercises) => {
     const exerciseIds = day.exercises.map((item) => item.exercise.id);
     const [bodyWeightSnapshot, previousByExercise, previousStatsByExercise, previousDaySession] =
@@ -239,21 +257,26 @@ export function useActiveWorkout() {
       const finishedMs = Date.now();
       const finishedIso = new Date(finishedMs).toISOString();
       const durationSec = computeElapsedSeconds(workout.startedAtMs, finishedMs);
-      const metrics = computeWorkoutMetrics(workout, durationSec);
+      const latestWeight = await sessionsRepository.getLatestBodyWeightSnapshot();
+      const effectiveWorkout =
+        workout.bodyWeightSnapshot === latestWeight
+          ? workout
+          : { ...workout, bodyWeightSnapshot: latestWeight };
+      const metrics = computeWorkoutMetrics(effectiveWorkout, durationSec);
 
       const saved = await sessionsRepository.saveCompletedSession({
-        routine_day_id: workout.routineDayId,
-        started_at: workout.startedAt,
+        routine_day_id: effectiveWorkout.routineDayId,
+        started_at: effectiveWorkout.startedAt,
         finished_at: finishedIso,
         duration_sec: durationSec,
         total_calories: metrics.totalCalories,
-        body_weight_snapshot: workout.bodyWeightSnapshot,
+        body_weight_snapshot: effectiveWorkout.bodyWeightSnapshot,
         sets: metrics.setsPayload,
       });
 
       setLastCompletedSummary({
         sessionId: saved.session.id,
-        routineDayName: workout.routineDayName,
+        routineDayName: effectiveWorkout.routineDayName,
         finishedAt: finishedIso,
         durationSec,
         totalCalories: saved.session.total_calories,
@@ -306,6 +329,7 @@ export function useActiveWorkout() {
     saving,
     lastCompletedSummary,
     startWorkout,
+    refreshBodyWeightSnapshot,
     updateSetField,
     toggleSetCompleted,
     addSet,

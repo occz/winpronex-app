@@ -12,9 +12,10 @@ import type { SyncService } from '../sync/syncService';
 
 interface ProfilePageProps {
   syncServiceOverride?: SyncService;
+  onBodyMetricsChanged?: () => void | Promise<void>;
 }
 
-export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
+export function ProfilePage({ syncServiceOverride, onBodyMetricsChanged }: ProfilePageProps) {
   const { t } = useTranslation();
   const {
     loading,
@@ -30,6 +31,21 @@ export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
   } = useBodyMetrics();
   const [selectedMetricKey, setSelectedMetricKey] = useState<BodyMetricKey>('weight_kg');
 
+  const handleAddMetric: typeof addMetric = async (input) => {
+    await addMetric(input);
+    void onBodyMetricsChanged?.();
+  };
+
+  const handleSoftDeleteMetric: typeof softDeleteMetric = async (id) => {
+    await softDeleteMetric(id);
+    void onBodyMetricsChanged?.();
+  };
+
+  const handleReload = async () => {
+    await reload();
+    void onBodyMetricsChanged?.();
+  };
+
   if (loading) {
     return <div className="py-12 text-center text-sm text-muted">{t('app.loading')}</div>;
   }
@@ -43,7 +59,7 @@ export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
         <p className="mt-1 text-sm text-secondary">{t('profile.subtitle')}</p>
       </div>
 
-      <BodyMetricsForm latestMetric={latestMetric} saving={saving} onSubmit={addMetric} />
+      <BodyMetricsForm latestMetric={latestMetric} saving={saving} onSubmit={handleAddMetric} />
 
       {metrics.length === 0 ? (
         <section className="rounded-2xl border border-dashed border-subtle bg-surface px-6 py-10 text-center">
@@ -65,12 +81,12 @@ export function ProfilePage({ syncServiceOverride }: ProfilePageProps) {
             onSelectKey={setSelectedMetricKey}
             chartPoints={chartPoints}
             tableRows={tableRows}
-            onSoftDelete={softDeleteMetric}
+            onSoftDelete={handleSoftDeleteMetric}
           />
         </>
       )}
 
-      <LocalBackupCard onImported={reload} />
+      <LocalBackupCard onImported={handleReload} />
       <CloudSyncCard service={syncServiceOverride} />
     </div>
   );

@@ -221,4 +221,70 @@ describe('Phase 3 ProfilePage UI, monitors, soft delete, and ES/EN switch', () =
     });
     expect(screen.getByTestId('metric-summary-weight_kg')).toHaveTextContent('Initial baseline');
   });
+
+  it('recalculates active workout calories immediately when body weight is updated in Profile (115 kg -> 200 kg)', async () => {
+    window.localStorage.clear();
+    await exercisesRepository.ensureSeeded();
+    const routine = await routinesRepository.ensureDefaultRoutine('Mi Rutina');
+    const day = await routinesRepository.createDay(routine.id, 'Día Pierna');
+    const exercises = await exercisesRepository.getAllActive();
+    const squat = exercises.find((e) => e.i18n_key === 'exercises.barbell_squat')!;
+    await routinesRepository.addExerciseToDay(day.id, squat.id, 1);
+
+    await bodyMetricsRepository.addBodyMetric({
+      recorded_at: '2026-12-18',
+      weight_kg: 115,
+      height_cm: 180,
+      waist_high_cm: 95,
+      waist_mid_cm: 100,
+      hip_cm: 110,
+    });
+
+    render(<App />);
+
+    // Start workout with 115 kg body weight
+    fireEvent.click(await screen.findByRole('button', { name: 'Iniciar entrenamiento' }));
+    await screen.findByTestId('session-calorie-bar');
+
+    // Complete 100 kg x 10 reps of Barbell Squat (MET 6.0):
+    // stab = 10 * 6.0 * 0.0012 * 115 = 8.28; load = 100 * 10 * 0.018 * (6.0 / 4.5) = 24.0 -> 32.3 kcal
+    fireEvent.change(screen.getByLabelText('kg 1'), { target: { value: '100' } });
+    fireEvent.change(screen.getByLabelText('reps 1'), { target: { value: '10' } });
+    fireEvent.click(screen.getByRole('button', { name: /Marcar serie como completada/i }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('session-calorie-bar')).toHaveTextContent('32.3 kcal');
+    });
+
+    // Switch to Profile mid-workout and update body weight from 115 kg to 200 kg
+    fireEvent.click(screen.getByRole('button', { name: 'Mi Perfil' }));
+    await screen.findByText('Monitor Global');
+    fireEvent.change(screen.getByLabelText('Peso (kg)'), { target: { value: '200' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Guardar medidas' }));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('metric-summary-weight_kg')).toHaveTextContent('200 kg');
+    });
+
+    // Return to active workout -> calories must update immediately to 38.4 kcal
+    // stab = 10 * 6.0 * 0.0012 * 200 = 14.4; load = 24.0 -> 38.4 kcal
+    fireEvent.click(screen.getByRole('button', { name: 'Volver' }));
+    await screen.findByTestId('session-calorie-bar');
+    await waitFor(() => {
+      expect(screen.getByTestId('session-calorie-bar')).toHaveTextContent('38.4 kcal');
+    });
+
+    // Finish workout -> persisted session uses 200 kg snapshot and 38.4 kcal
+    fireEvent.click(screen.getByRole('button', { name: 'Finalizar' }));
+    await screen.findByText('Entrenamiento guardado correctamente.');
+
+    const sessions = await db.workout_sessions.toArray();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].body_weight_snapshot).toBe(200);
+    expect(sessions[0].total_calories).toBe(38.4);
+
+    const sets = await db.workout_sets.toArray();
+    expect(sets).toHaveLength(1);
+    expect(sets[0].calories).toBe(38.4);
+  });
 });
