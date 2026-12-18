@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { SessionLiveProjection } from '../domain/types';
 import { formatElapsedTime } from '../domain/workoutLogic';
 import { ClockIcon } from './Icons';
 
@@ -9,6 +10,7 @@ interface WorkoutTimerBarProps {
   restElapsedSec: number | null;
   completedSets: number;
   totalSets: number;
+  sessionProjection: SessionLiveProjection;
   saving: boolean;
   onFinish: () => Promise<void>;
   onDiscard: () => void;
@@ -20,6 +22,7 @@ export function WorkoutTimerBar({
   restElapsedSec,
   completedSets,
   totalSets,
+  sessionProjection,
   saving,
   onFinish,
   onDiscard,
@@ -98,6 +101,67 @@ export function WorkoutTimerBar({
               : t('workout.restIdle')}
           </span>
         </div>
+      </div>
+
+      <div
+        data-testid="session-calorie-bar"
+        className="mt-2.5 rounded-xl border border-slate-800 bg-slate-900/90 px-3 py-2"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+          <span className="font-semibold text-slate-200">
+            {sessionProjection.hasHistory && sessionProjection.previousTotalCalories !== null
+              ? t('workout.caloriesProgress', {
+                  current: sessionProjection.currentCalories,
+                  previous: sessionProjection.previousTotalCalories,
+                })
+              : t('workout.caloriesCurrentOnly', {
+                  current: sessionProjection.currentCalories,
+                })}
+          </span>
+
+          {sessionProjection.hasHistory ? (
+            sessionProjection.targetReached ? (
+              <span className="font-semibold text-emerald-400">
+                {t('workout.sessionTargetReached')}
+              </span>
+            ) : (
+              <span className="font-mono text-[11px] text-sky-300">
+                {t('workout.estimatedTimeLeft')}:{' '}
+                {formatElapsedTime(sessionProjection.estimatedRemainingTimeSec)}
+              </span>
+            )
+          ) : (
+            <span className="text-[11px] text-slate-400">{t('workout.firstSessionDay')}</span>
+          )}
+        </div>
+
+        {sessionProjection.hasHistory && (
+          <>
+            <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-slate-800">
+              <div
+                className={`h-full rounded-full transition-all duration-300 ${
+                  sessionProjection.targetReached ? 'bg-emerald-400' : 'bg-sky-400'
+                }`}
+                style={{ width: `${sessionProjection.progressPercent}%` }}
+              />
+            </div>
+
+            {!sessionProjection.targetReached && (
+              <p className="mt-1.5 text-[11px] text-slate-400">
+                {sessionProjection.estimatedRepsRemaining > 0
+                  ? t('workout.sessionRemainingSummary', {
+                      exercises: sessionProjection.estimatedExercisesRemaining,
+                      sets: sessionProjection.estimatedSetsRemaining,
+                      reps: sessionProjection.estimatedRepsRemaining,
+                    })
+                  : t('workout.sessionRemainingNoReps', {
+                      exercises: sessionProjection.estimatedExercisesRemaining,
+                      sets: sessionProjection.estimatedSetsRemaining,
+                    })}
+              </p>
+            )}
+          </>
+        )}
       </div>
 
       {confirmMode === 'discard' && (

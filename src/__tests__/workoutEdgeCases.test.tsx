@@ -93,8 +93,9 @@ describe('Workout validation and live UI edge cases', () => {
     const startButton = await screen.findByRole('button', { name: 'Iniciar entrenamiento' });
     fireEvent.click(startButton);
 
-    // Wait for active workout view
-    await screen.findByText('Press de banca con barra');
+    // Wait for active workout view to mount
+    await screen.findByTestId('global-timer');
+    expect(screen.getByText('Press de banca con barra')).toBeInTheDocument();
     expect(screen.getByText('Flexiones de brazos')).toBeInTheDocument();
     expect(screen.getByText('Plancha abdominal')).toBeInTheDocument();
 
@@ -138,8 +139,10 @@ describe('Workout validation and live UI edge cases', () => {
     fireEvent.click(enCheckButtons[0]);
     fireEvent.click(enCheckButtons[1]);
 
-    // Finish workout
+    // Finish workout and close summary modal
     fireEvent.click(screen.getByRole('button', { name: 'Finish' }));
+    await screen.findByRole('dialog', { name: 'Workout Summary' });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
     await screen.findByText('Workout saved successfully.');
 
     // Switch back to ES and start Día A again to verify Previous column
@@ -147,6 +150,7 @@ describe('Workout validation and live UI edge cases', () => {
     const restartButton = await screen.findByRole('button', { name: 'Iniciar entrenamiento' });
     fireEvent.click(restartButton);
 
+    await screen.findByTestId('global-timer');
     await screen.findByText('80 kg × 10');
     expect(screen.getByText('15 reps')).toBeInTheDocument();
     expect(screen.getByText('60 s')).toBeInTheDocument();

@@ -1,13 +1,14 @@
 import { Fragment } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getExerciseDisplayName } from '../domain/exerciseDisplay';
-import type { DraftWorkoutExercise } from '../domain/types';
+import type { DraftWorkoutExercise, ExerciseLiveProjection } from '../domain/types';
 import { formatPreviousSetReference } from '../domain/workoutLogic';
 import type { DraftSetField } from '../hooks/useActiveWorkout';
 import { CheckIcon, CloseIcon } from './Icons';
 
 interface WorkoutExerciseCardProps {
   item: DraftWorkoutExercise;
+  projection: ExerciseLiveProjection;
   validationError: { setKey: string; errorKey: string } | null;
   onUpdateField: (
     routineExerciseId: string,
@@ -22,6 +23,7 @@ interface WorkoutExerciseCardProps {
 
 export function WorkoutExerciseCard({
   item,
+  projection,
   validationError,
   onUpdateField,
   onToggleComplete,
@@ -29,20 +31,78 @@ export function WorkoutExerciseCard({
   onRemoveSet,
 }: WorkoutExerciseCardProps) {
   const { t } = useTranslation();
-  const { exercise, sets, previousSetsByNumber } = item;
+  const { exercise, sets, previousSetsByNumber, previousStats } = item;
   const isDuration = exercise.type === 'duration';
   const isBodyweight = exercise.type === 'bodyweight';
 
   return (
     <section className="rounded-2xl border border-slate-800 bg-slate-900/90 p-4">
-      <div className="mb-3 flex items-center justify-between gap-2">
-        <div className="min-w-0">
-          <h2 className="truncate text-base font-semibold text-sky-400">
-            {getExerciseDisplayName(exercise, t)}
-          </h2>
-          <p className="text-xs text-slate-400">
-            {t(`muscleGroups.${exercise.muscle_group}`)} · {t(`exerciseTypes.${exercise.type}`)}
-          </p>
+      <div className="mb-3 space-y-2">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0">
+            <h2 className="truncate text-base font-semibold text-sky-400">
+              {getExerciseDisplayName(exercise, t)}
+            </h2>
+            <p className="text-xs text-slate-400">
+              {t(`muscleGroups.${exercise.muscle_group}`)} · {t(`exerciseTypes.${exercise.type}`)}
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+            {previousStats ? (
+              <>
+                {isDuration && previousStats.lastBestDurationSec !== null && (
+                  <span className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-0.5 font-medium text-slate-200">
+                    {t('workout.lastBestDurationLabel', {
+                      seconds: previousStats.lastBestDurationSec,
+                    })}
+                  </span>
+                )}
+                {!isDuration && previousStats.last1RM !== null && (
+                  <span className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-0.5 font-medium text-slate-200">
+                    {t('workout.lastOneRmLabel', { value: previousStats.last1RM })}
+                  </span>
+                )}
+                {previousStats.lastCalories > 0 && (
+                  <span className="rounded-lg border border-slate-700 bg-slate-950 px-2 py-0.5 font-medium text-slate-300">
+                    {t('workout.lastCaloriesLabel', { kcal: previousStats.lastCalories })}
+                  </span>
+                )}
+              </>
+            ) : (
+              <span className="rounded-lg border border-slate-800 bg-slate-950/70 px-2 py-0.5 text-slate-400">
+                {t('workout.firstTimeExercise')}
+              </span>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-800/80 bg-slate-950/60 px-3 py-1.5 text-xs">
+          <span className="font-medium text-slate-300">
+            {t('workout.exerciseCurrentCalories', { kcal: projection.currentCalories })}
+          </span>
+
+          {projection.hasHistory && (
+            projection.targetReached ? (
+              <span className="font-semibold text-emerald-400">
+                {t('workout.exerciseTargetReached')}
+              </span>
+            ) : isDuration ? (
+              <span className="text-sky-300">
+                {t('workout.exerciseRemainingDuration', {
+                  seconds: projection.estimatedDurationSecRemaining,
+                  sets: projection.estimatedSetsRemaining,
+                })}
+              </span>
+            ) : (
+              <span className="text-sky-300">
+                {t('workout.exerciseRemainingSetsReps', {
+                  sets: projection.estimatedSetsRemaining,
+                  reps: projection.estimatedRepsRemaining,
+                })}
+              </span>
+            )
+          )}
         </div>
       </div>
 

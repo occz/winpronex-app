@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { BottomNav } from './components/BottomNav';
 import { Header } from './components/Header';
 import { CloseIcon } from './components/Icons';
+import { WorkoutSummaryModal } from './components/WorkoutSummaryModal';
 import type { AppTab, RoutineDayWithExercises } from './domain/types';
 import { useActiveWorkout } from './hooks/useActiveWorkout';
 import { useRoutines } from './hooks/useRoutines';
@@ -48,7 +49,8 @@ export function App() {
     }
   };
 
-  const showActiveWorkoutView = viewingWorkout && activeWorkout.workout !== null;
+  const showActiveWorkoutView =
+    viewingWorkout && activeWorkout.workout !== null && activeWorkout.liveMetrics !== null;
 
   return (
     <div className="min-h-screen bg-slate-950 text-slate-100">
@@ -92,11 +94,13 @@ export function App() {
           </div>
         )}
 
-        {showActiveWorkoutView && activeWorkout.workout ? (
+        {showActiveWorkoutView && activeWorkout.workout && activeWorkout.liveMetrics ? (
           <WorkoutPage
             workout={activeWorkout.workout}
             globalElapsedSec={activeWorkout.globalElapsedSec}
             restElapsedSec={activeWorkout.restElapsedSec}
+            sessionProjection={activeWorkout.liveMetrics.sessionProjection}
+            exerciseProjections={activeWorkout.liveMetrics.exerciseProjections}
             validationError={activeWorkout.validationError}
             saving={activeWorkout.saving}
             onUpdateField={activeWorkout.updateSetField}
@@ -129,6 +133,13 @@ export function App() {
           <ProfilePage />
         )}
       </main>
+
+      {activeWorkout.lastCompletedSummary && (
+        <WorkoutSummaryModal
+          summary={activeWorkout.lastCompletedSummary}
+          onClose={activeWorkout.dismissSummary}
+        />
+      )}
 
       <BottomNav activeTab={activeTab} onSelectTab={handleSelectTab} />
     </div>

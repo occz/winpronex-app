@@ -1,12 +1,32 @@
 import type { TFunction } from 'i18next';
 import type { SaveWorkoutSetInput } from '../db/repositories/sessionsRepository';
+import { getExerciseDisplayName } from './exerciseDisplay';
+import {
+  DEFAULT_BODY_WEIGHT_KG,
+  calculateEpley1RM,
+  calculateExerciseLiveProjection,
+  calculateSessionLiveProjection,
+  calculateSetCalories,
+  computeObservedRestSeconds,
+  getBestExercise1RM,
+  getBestExerciseDurationSec,
+  resolveBodyWeightSnapshot,
+  roundToOneDecimal,
+  type CompletedSetSnapshot,
+} from './formulas';
 import type {
   ActiveWorkoutState,
+  CompletedExerciseSummary,
   DraftWorkoutExercise,
   DraftWorkoutSet,
+  ExerciseLiveProjection,
+  ExercisePersonalRecord,
   ExerciseType,
+  PreviousDaySessionSummary,
+  PreviousExerciseStats,
   PreviousSetReference,
   RoutineDayWithExercises,
+  SessionLiveProjection,
 } from './types';
 
 export interface SetValidationResult {
@@ -59,7 +79,13 @@ export function validateDraftSetForCompletion(
     const hasInvalidWeight =
       extraWeight !== null && (Number.isNaN(extraWeight) || extraWeight < 0);
 
-    if (reps === null || Number.isNaN(reps) || reps <= 0 || !Number.isInteger(reps) || hasInvalidWeight) {
+    if (
+      reps === null ||
+      Number.isNaN(reps) ||
+      reps <= 0 ||
+      !Number.isInteger(reps) ||
+      hasInvalidWeight
+    ) {
       return {
         valid: false,
         errorKey: 'workout.validationBodyweight',
@@ -162,11 +188,23 @@ export function formatPreviousSetReference(
   });
 }
 
+export interface InitialWorkoutContext {
+  bodyWeightSnapshot?: number;
+  previousStatsByExercise?: Record<string, PreviousExerciseStats | null>;
+  previousDaySession?: PreviousDaySessionSummary | null;
+}
+
 export function createInitialWorkoutState(
   day: RoutineDayWithExercises,
   previousByExercise: Record<string, Record<number, PreviousSetReference>>,
   nowMs: number = Date.now(),
+  context: InitialWorkoutContext = {},
 ): ActiveWorkoutState {
+  const bodyWeightSnapshot = resolveBodyWeightSnapshot(
+    context.bodyWeightSnapshot ?? DEFAULT_BODY_WEIGHT_KG,
+  );
+  const previousStatsByExercise = context.previousStatsByExercise ?? {};
+
   const exercises: DraftWorkoutExercise[] = day.exercises.map((item) => {
     const count = Math.max(1, item.target_sets);
     const sets: DraftWorkoutSet[] = Array.from({ length: count }, (_, idx) => ({
@@ -184,6 +222,7 @@ export function createInitialWorkoutState(
       exercise: item.exercise,
       sets,
       previousSetsByNumber: previousByExercise[item.exercise.id] ?? {},
+      previousStats: previousStatsByExercise[item.exercise.id] ?? null,
     };
   });
 
@@ -193,6 +232,8 @@ export function createInitialWorkoutState(
     startedAt: new Date(nowMs).toISOString(),
     startedAtMs: nowMs,
     restStartedAtMs: null,
+    bodyWeightSnapshot,
+    previousDaySession: context.previousDaySession ?? null,
     exercises,
   };
 }
@@ -209,42 +250,168 @@ export function createEmptyDraftSet(setNumber: number): DraftWorkoutSet {
   };
 }
 
-export function buildSaveWorkoutSetsPayload(
+export interface ComputedWorkoutMetrics {
+  totalCalories: number;
+  sessionProjection: SessionLiveProjection;
+  exerciseProjections: Record<string, ExerciseLiveProjection>;
+  setsPayload: SaveWorkoutSetInput[];
+  exerciseSummaries: CompletedExerciseSummary[];
+}
+
+export function computeWorkoutMetrics(
   workout: ActiveWorkoutState,
-): SaveWorkoutSetInput[] {
-  const payload: SaveWorkoutSetInput[] = [];
+  elapsedSec: number,
+): ComputedWorkoutMetrics {
+  const bodyWeightSnapshot = resolveBodyWeightSnapshot(workout.bodyWeightSnapshot);
+
+  // Build chronological rest map across all completed sets in the active session
+  const completedEntries: Array<{ clientKey: string; completedAt: string }> = [];
+  for (const item of workout.exercises) {
+    for (const set of item.sets) {
+      if (set.completed && set.completed_at) {
+        completedEntries.push({ clientKey: set.clientKey, completedAt: set.completed_at });
+      }
+    }
+  }
+  completedEntries.sort((a, b) => a.completedAt.localeCompare(b.completedAt));
+
+  const restByClientKey = new Map<string, number>();
+  for (let i = 0; i < completedEntries.length; i++) {
+    const prevIso = i > 0 ? completedEntries[i - 1].completedAt : null;
+    restByClientKey.set(
+      completedEntries[i].clientKey,
+      computeObservedRestSeconds(prevIso, completedEntries[i].completedAt),
+    );
+  }
+
+  const setsPayload: SaveWorkoutSetInput[] = [];
+  const exerciseProjections: Record<string, ExerciseLiveProjection> = {};
+  const exerciseSummaries: CompletedExerciseSummary[] = [];
+
+  let totalCalories = 0;
+  let totalCompletedSets = 0;
+  let totalCompletedReps = 0;
 
   for (const item of workout.exercises) {
+    const snapshots: CompletedSetSnapshot[] = [];
+    let exerciseCalories = 0;
+    let exerciseCompletedSetsCount = 0;
+
     for (const set of item.sets) {
       const validation = validateDraftSetForCompletion(set, item.exercise.type);
       if (set.completed && validation.valid) {
-        payload.push({
+        const restSec = restByClientKey.get(set.clientKey);
+        const estimated1rm = calculateEpley1RM({
+          type: item.exercise.type,
+          weight_kg: validation.parsedWeightKg,
+          reps: validation.parsedReps,
+          body_weight_snapshot: bodyWeightSnapshot,
+        });
+        const calories = calculateSetCalories({
+          type: item.exercise.type,
+          met: item.exercise.met,
+          sec_per_rep: item.exercise.sec_per_rep,
+          body_weight_snapshot: bodyWeightSnapshot,
+          reps: validation.parsedReps,
+          duration_sec: validation.parsedDurationSec,
+          rest_sec: restSec,
+        });
+
+        snapshots.push({
+          completed: true,
+          weight_kg: validation.parsedWeightKg,
+          reps: validation.parsedReps,
+          duration_sec: validation.parsedDurationSec,
+          estimated_1rm: estimated1rm,
+          calories,
+        });
+
+        setsPayload.push({
           exercise_id: item.exercise.id,
           set_number: set.set_number,
           weight_kg: validation.parsedWeightKg,
           reps: validation.parsedReps,
           duration_sec: validation.parsedDurationSec,
+          estimated_1rm: estimated1rm,
+          calories,
           completed: true,
           completed_at: set.completed_at,
         });
+
+        exerciseCalories += calories;
+        exerciseCompletedSetsCount += 1;
+        totalCalories += calories;
+        totalCompletedSets += 1;
+        if (validation.parsedReps && validation.parsedReps > 0) {
+          totalCompletedReps += validation.parsedReps;
+        }
       } else {
         const rawWeight = parseOptionalNumber(set.weightInput);
         const rawReps = parseOptionalNumber(set.repsInput);
         const rawDuration = parseOptionalNumber(set.durationInput);
-        payload.push({
+
+        snapshots.push({
+          completed: false,
+          weight_kg: rawWeight !== null && !Number.isNaN(rawWeight) ? rawWeight : null,
+          reps: rawReps !== null && !Number.isNaN(rawReps) ? rawReps : null,
+          duration_sec: rawDuration !== null && !Number.isNaN(rawDuration) ? rawDuration : null,
+          estimated_1rm: null,
+          calories: 0,
+        });
+
+        setsPayload.push({
           exercise_id: item.exercise.id,
           set_number: set.set_number,
           weight_kg: rawWeight !== null && !Number.isNaN(rawWeight) ? rawWeight : null,
           reps: rawReps !== null && !Number.isNaN(rawReps) ? rawReps : null,
           duration_sec: rawDuration !== null && !Number.isNaN(rawDuration) ? rawDuration : null,
+          estimated_1rm: null,
+          calories: 0,
           completed: false,
           completed_at: null,
         });
       }
     }
+
+    exerciseProjections[item.routine_exercise_id] = calculateExerciseLiveProjection({
+      exercise: item.exercise,
+      bodyWeightSnapshot,
+      currentSets: snapshots,
+      previousStats: item.previousStats,
+    });
+
+    exerciseSummaries.push({
+      exercise: item.exercise,
+      completedSetsCount: exerciseCompletedSetsCount,
+      best1RM: getBestExercise1RM(snapshots, item.exercise.type, bodyWeightSnapshot),
+      bestDurationSec:
+        item.exercise.type === 'duration' ? getBestExerciseDurationSec(snapshots) : null,
+      totalCalories: roundToOneDecimal(exerciseCalories),
+    });
   }
 
-  return payload;
+  const roundedTotalCalories = roundToOneDecimal(totalCalories);
+  const sessionProjection = calculateSessionLiveProjection({
+    currentCalories: roundedTotalCalories,
+    currentCompletedSetsCount: totalCompletedSets,
+    currentCompletedReps: totalCompletedReps,
+    elapsedSec,
+    previousDaySession: workout.previousDaySession,
+  });
+
+  return {
+    totalCalories: roundedTotalCalories,
+    sessionProjection,
+    exerciseProjections,
+    setsPayload,
+    exerciseSummaries,
+  };
+}
+
+export function buildSaveWorkoutSetsPayload(
+  workout: ActiveWorkoutState,
+): SaveWorkoutSetInput[] {
+  return computeWorkoutMetrics(workout, 0).setsPayload;
 }
 
 export function countWorkoutSetsProgress(workout: ActiveWorkoutState): {
@@ -262,6 +429,35 @@ export function countWorkoutSetsProgress(workout: ActiveWorkoutState): {
     }
   }
   return { done, total };
+}
+
+export function filterPersonalRecordsByLanguage(
+  records: readonly ExercisePersonalRecord[],
+  query: string,
+  t: TFunction,
+): ExercisePersonalRecord[] {
+  const normalized = query.trim().toLocaleLowerCase();
+  if (!normalized) {
+    return [...records];
+  }
+  return records.filter((record) => {
+    const localizedName = getExerciseDisplayName(record.exercise, t).toLocaleLowerCase();
+    const localizedMuscle = t(`muscleGroups.${record.exercise.muscle_group}`).toLocaleLowerCase();
+    return localizedName.includes(normalized) || localizedMuscle.includes(normalized);
+  });
+}
+
+export function formatShortDate(isoDate: string, language: string): string {
+  const parsed = new Date(isoDate);
+  if (Number.isNaN(parsed.getTime())) {
+    return isoDate;
+  }
+  const locale = language.startsWith('en') ? 'en-US' : 'es-AR';
+  return new Intl.DateTimeFormat(locale, {
+    day: '2-digit',
+    month: 'short',
+    year: 'numeric',
+  }).format(parsed);
 }
 
 export const MIN_TARGET_SETS = 1;

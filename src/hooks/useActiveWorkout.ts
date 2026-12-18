@@ -1,8 +1,12 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { sessionsRepository } from '../db/repositories';
-import type { ActiveWorkoutState, RoutineDayWithExercises } from '../domain/types';
+import type {
+  ActiveWorkoutState,
+  CompletedWorkoutSummary,
+  RoutineDayWithExercises,
+} from '../domain/types';
 import {
-  buildSaveWorkoutSetsPayload,
+  computeWorkoutMetrics,
   createEmptyDraftSet,
   createInitialWorkoutState,
   validateDraftSetForCompletion,
@@ -18,6 +22,8 @@ export function useActiveWorkout() {
     errorKey: string;
   } | null>(null);
   const [saving, setSaving] = useState(false);
+  const [lastCompletedSummary, setLastCompletedSummary] =
+    useState<CompletedWorkoutSummary | null>(null);
 
   useEffect(() => {
     if (!workout) return;
@@ -30,11 +36,25 @@ export function useActiveWorkout() {
 
   const startWorkout = useCallback(async (day: RoutineDayWithExercises) => {
     const exerciseIds = day.exercises.map((item) => item.exercise.id);
-    const previousByExercise = await sessionsRepository.getPreviousSetsForExercises(exerciseIds);
+    const [bodyWeightSnapshot, previousByExercise, previousStatsByExercise, previousDaySession] =
+      await Promise.all([
+        sessionsRepository.getLatestBodyWeightSnapshot(),
+        sessionsRepository.getPreviousSetsForExercises(exerciseIds),
+        sessionsRepository.getPreviousExerciseStats(exerciseIds),
+        sessionsRepository.getLastCompletedSessionSummaryForDay(day.id),
+      ]);
+
     const startMs = Date.now();
     setNowMs(startMs);
     setValidationError(null);
-    setWorkout(createInitialWorkoutState(day, previousByExercise, startMs));
+    setLastCompletedSummary(null);
+    setWorkout(
+      createInitialWorkoutState(day, previousByExercise, startMs, {
+        bodyWeightSnapshot,
+        previousStatsByExercise,
+        previousDaySession,
+      }),
+    );
   }, []);
 
   const updateSetField = useCallback(
@@ -163,15 +183,28 @@ export function useActiveWorkout() {
     setSaving(true);
     try {
       const finishedMs = Date.now();
+      const finishedIso = new Date(finishedMs).toISOString();
       const durationSec = Math.max(0, Math.floor((finishedMs - workout.startedAtMs) / 1000));
-      const setsPayload = buildSaveWorkoutSetsPayload(workout);
+      const metrics = computeWorkoutMetrics(workout, durationSec);
 
-      await sessionsRepository.saveCompletedSession({
+      const saved = await sessionsRepository.saveCompletedSession({
         routine_day_id: workout.routineDayId,
         started_at: workout.startedAt,
-        finished_at: new Date(finishedMs).toISOString(),
+        finished_at: finishedIso,
         duration_sec: durationSec,
-        sets: setsPayload,
+        total_calories: metrics.totalCalories,
+        body_weight_snapshot: workout.bodyWeightSnapshot,
+        sets: metrics.setsPayload,
+      });
+
+      setLastCompletedSummary({
+        sessionId: saved.session.id,
+        routineDayName: workout.routineDayName,
+        finishedAt: finishedIso,
+        durationSec,
+        totalCalories: saved.session.total_calories,
+        bodyWeightSnapshot: saved.session.body_weight_snapshot,
+        exercises: metrics.exerciseSummaries,
       });
 
       setWorkout(null);
@@ -187,6 +220,10 @@ export function useActiveWorkout() {
     setValidationError(null);
   }, []);
 
+  const dismissSummary = useCallback(() => {
+    setLastCompletedSummary(null);
+  }, []);
+
   const globalElapsedSec = workout
     ? Math.max(0, Math.floor((nowMs - workout.startedAtMs) / 1000))
     : 0;
@@ -196,12 +233,19 @@ export function useActiveWorkout() {
       ? Math.max(0, Math.floor((nowMs - workout.restStartedAtMs) / 1000))
       : null;
 
+  const liveMetrics = useMemo(() => {
+    if (!workout) return null;
+    return computeWorkoutMetrics(workout, globalElapsedSec);
+  }, [workout, globalElapsedSec]);
+
   return {
     workout,
     globalElapsedSec,
     restElapsedSec,
+    liveMetrics,
     validationError,
     saving,
+    lastCompletedSummary,
     startWorkout,
     updateSetField,
     toggleSetCompleted,
@@ -209,5 +253,6 @@ export function useActiveWorkout() {
     removeSet,
     finishWorkout,
     discardWorkout,
+    dismissSummary,
   };
 }

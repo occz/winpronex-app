@@ -96,6 +96,52 @@ export interface PreviousSetReference {
   duration_sec: number | null;
 }
 
+export interface PreviousExerciseStats {
+  exercise_id: string;
+  last1RM: number | null;
+  lastBestDurationSec: number | null;
+  lastCalories: number;
+  completedSetsCount: number;
+  totalReps: number;
+  totalDurationSec: number;
+}
+
+export interface PreviousDaySessionSummary {
+  session_id: string;
+  finished_at: string;
+  total_calories: number;
+  duration_sec: number;
+  completedSetsCount: number;
+  totalReps: number;
+  exerciseCount: number;
+}
+
+export interface ExerciseLiveProjection {
+  currentCalories: number;
+  previousCalories: number | null;
+  remainingCalories: number;
+  targetReached: boolean;
+  hasHistory: boolean;
+  estimatedSetsRemaining: number;
+  estimatedRepsRemaining: number;
+  estimatedDurationSecRemaining: number;
+  currentBest1RM: number | null;
+  currentBestDurationSec: number | null;
+}
+
+export interface SessionLiveProjection {
+  currentCalories: number;
+  previousTotalCalories: number | null;
+  remainingCalories: number;
+  progressPercent: number;
+  targetReached: boolean;
+  hasHistory: boolean;
+  estimatedExercisesRemaining: number;
+  estimatedSetsRemaining: number;
+  estimatedRepsRemaining: number;
+  estimatedRemainingTimeSec: number;
+}
+
 export interface DraftWorkoutSet {
   clientKey: string;
   set_number: number;
@@ -111,6 +157,7 @@ export interface DraftWorkoutExercise {
   exercise: Exercise;
   sets: DraftWorkoutSet[];
   previousSetsByNumber: Record<number, PreviousSetReference>;
+  previousStats: PreviousExerciseStats | null;
 }
 
 export interface ActiveWorkoutState {
@@ -119,7 +166,56 @@ export interface ActiveWorkoutState {
   startedAt: string;
   startedAtMs: number;
   restStartedAtMs: number | null;
+  bodyWeightSnapshot: number;
+  previousDaySession: PreviousDaySessionSummary | null;
   exercises: DraftWorkoutExercise[];
+}
+
+export interface CompletedExerciseSummary {
+  exercise: Exercise;
+  completedSetsCount: number;
+  best1RM: number | null;
+  bestDurationSec: number | null;
+  totalCalories: number;
+}
+
+export interface CompletedWorkoutSummary {
+  sessionId: string;
+  routineDayName: string;
+  finishedAt: string;
+  durationSec: number;
+  totalCalories: number;
+  bodyWeightSnapshot: number;
+  exercises: CompletedExerciseSummary[];
+}
+
+export interface SessionHistoryExerciseGroup {
+  exercise: Exercise;
+  sets: WorkoutSet[];
+  best1RM: number | null;
+  bestDurationSec: number | null;
+  totalCalories: number;
+}
+
+export interface SessionHistoryEntry {
+  session: WorkoutSession;
+  routineDayName: string | null;
+  exercises: SessionHistoryExerciseGroup[];
+  completedSetsCount: number;
+}
+
+export interface RecordValueWithDate {
+  value: number;
+  date: string;
+}
+
+export interface ExercisePersonalRecord {
+  exercise: Exercise;
+  best1RM: RecordValueWithDate | null;
+  maxWeightKg: RecordValueWithDate | null;
+  bestSetVolume: RecordValueWithDate | null;
+  bestDurationSec: RecordValueWithDate | null;
+  totalCompletedSets: number;
 }
 
 export type AppTab = 'routines' | 'records' | 'profile';
