@@ -98,6 +98,10 @@
     "customBadge": "Custom",
     "exerciseCount_one": "{{count}} exercise",
     "exerciseCount_other": "{{count}} exercises",
+    "exerciseCountShort": "{{count}} ex.",
+    "backToRoutines": "Back to routines",
+    "openDayAria": "Open {{name}}",
+    "dayNameInputAria": "Routine name",
     "cannotStartEmpty": "Add at least one exercise to start this day.",
     "workoutAlreadyActive": "A workout is already in progress. Finish or discard it before starting another."
   },

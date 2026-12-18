@@ -19,6 +19,7 @@ function AppContent() {
   const [activeTab, setActiveTab] = useState<AppTab>('routines');
   const [viewingWorkout, setViewingWorkout] = useState(false);
   const [savedNoticeVisible, setSavedNoticeVisible] = useState(false);
+  const [routinesResetToken, setRoutinesResetToken] = useState(0);
 
   const routines = useRoutines(t('routines.defaultRoutineName'));
   const activeWorkout = useActiveWorkout();
@@ -53,6 +54,9 @@ function AppContent() {
   };
 
   const handleSelectTab = (tab: AppTab) => {
+    if (tab === 'routines' && activeTab === 'routines') {
+      setRoutinesResetToken((prev) => prev + 1);
+    }
     setActiveTab(tab);
     if (tab !== 'routines') {
       setViewingWorkout(false);
@@ -144,6 +148,7 @@ function AppContent() {
             days={routines.days}
             exercises={routines.exercises}
             hasActiveWorkout={activeWorkout.workout !== null}
+            resetSelectionToken={routinesResetToken}
             onCreateDay={routines.createDay}
             onRenameDay={routines.updateDayName}
             onDeleteDay={routines.deleteDay}
